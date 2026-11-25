@@ -1,62 +1,45 @@
-import {afterAll, expect, test} from 'bun:test'
-import os from 'node:os'
+import {expect, test} from 'bun:test'
 
+import {createMemoryTerminal} from 'clerc'
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 
-const root = path.join(import.meta.dir, '..')
-const cliFile = path.join(root, 'src', 'cli.ts')
-const tempDirectories: Array<string> = []
-const createTempDirectory = async () => {
-  const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'tldw-'))
-  tempDirectories.push(tempDirectory)
-  return tempDirectory
-}
-const runCli = async (args: Array<string>, cwd = root) => {
-  const subprocess = Bun.spawn(['bun', cliFile, ...args], {
-    cwd,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(subprocess.stdout).text(),
-    new Response(subprocess.stderr).text(),
-    subprocess.exited,
-  ])
-  return {
-    exitCode,
-    stderr,
-    stdout,
-  }
-}
-afterAll(async () => {
-  await Promise.all(tempDirectories.map(tempDirectory => fs.remove(tempDirectory)))
+import metadata from '#root/package.json' with {type: 'json'}
+import {cli} from '#src/cli.ts'
+
+import {makeDirectory} from './project.ts'
+
+test('the executable reports its package version', async () => {
+  const result = await Bun.$`bun ${path.join(import.meta.dir, '../src/cli.ts')} --version`.quiet()
+  expect(result.text().trim()).toBe(`${metadata.name} v${metadata.version}`)
 })
-test('prints the package version', async () => {
-  const packageJson = await Bun.file(path.join(root, 'package.json')).json() as {version: string}
-  const result = await runCli(['--version'])
-  expect(result.exitCode).toBe(0)
-  expect(result.stdout).toBe(`v${packageJson.version}\n`)
-  expect(result.stderr).toBe('')
+test('CLI rejects unknown flags and documents the supported paths', async () => {
+  const terminal = createMemoryTerminal()
+  const invalid = await cli.run(['--output-fiel', 'out.md'], {terminal})
+  expect(invalid.exitCode).not.toBe(0)
+  expect(terminal.stderrText()).toContain('--output-fiel')
+  terminal.clear()
+  const help = await cli.run(['--help'], {terminal})
+  expect(help.exitCode).toBe(0)
+  expect(terminal.stdoutText()).toContain('--output-file')
 })
-test('resolves default config and license paths relative to the package file', async () => {
-  const tempDirectory = await createTempDirectory()
-  const callerDirectory = path.join(tempDirectory, 'caller')
-  const projectDirectory = path.join(callerDirectory, 'fixture')
-  const outputFile = path.join(callerDirectory, 'out', 'readme.md')
-  await fs.ensureDir(path.join(callerDirectory, 'docs', 'tldw'))
-  await fs.ensureDir(projectDirectory)
-  await fs.writeJson(path.join(projectDirectory, 'package.json'), {
-    name: 'fixture-project',
-    version: '1.2.3',
-    description: 'Fixture project',
-    repository: 'https://github.com/Jaid/fixture-project.git',
-  }, {spaces: 2})
-  await fs.outputFile(path.join(callerDirectory, 'docs', 'tldw', 'usage.md'), 'This must not be loaded.')
-  await fs.outputFile(path.join(callerDirectory, 'license.txt'), 'Wrong License Text')
-  const result = await runCli(['--package-file', 'fixture/package.json', '--output-file', 'out/readme.md'], callerDirectory)
-  expect(result.exitCode).toBe(0)
-  const output = await Bun.file(outputFile).text()
-  expect(output).not.toContain('This must not be loaded.')
-  expect(output).not.toContain('Wrong License Text')
+test('CLI resolves defaults beside the package and explicit paths from the working directory', async () => {
+  await using caller = await makeDirectory()
+  const terminal = createMemoryTerminal({cwd: caller.path})
+  const write = (file: string, text: string) => Bun.write(path.join(caller.path, file), text)
+  await write('fixture/package.json', JSON.stringify({name: 'cli-fixture'}))
+  await write('fixture/docs/tldw/notes.md', 'Package notes.')
+  await write('fixture/license.txt', 'Package license.')
+  await write('custom/notes.md', 'Caller notes.')
+  await write('COPYING', 'Caller license.')
+  const first = await cli.run(['-p', 'fixture/package.json'], {terminal})
+  expect(first.exitCode).toBe(0)
+  const readme = await Bun.file(path.join(caller.path, 'readme.md')).text()
+  expect(readme).toContain('Package notes.')
+  expect(readme).toContain('Package license.')
+  const second = await cli.run(['--package-file=fixture/package.json', '-ccustom', '-l', 'COPYING', '-o', 'out/doc.md'], {terminal})
+  expect(second.exitCode).toBe(0)
+  const custom = await Bun.file(path.join(caller.path, 'out/doc.md')).text()
+  expect(custom).toContain('Caller notes.')
+  expect(custom).toContain('Caller license.')
+  expect(custom).not.toContain('Package notes.')
 })
