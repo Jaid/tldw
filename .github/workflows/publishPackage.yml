@@ -2,7 +2,7 @@ name: publishPackage
 on:
   push:
     tags:
-      - v*
+    - v*
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -10,17 +10,17 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: checkout
-        uses: actions/checkout@v5.0.0
-      - name: setupBun
-        uses: oven-sh/setup-bun@v2.0.2
-        with:
-          bun-version: latest
-      - name: install
-        run: bun install --frozen-lockfile
-      - name: check
-        run: bun run check
-      - name: publish
-        run: bun publish
-        env:
-          NPM_CONFIG_TOKEN: ${{ secrets.npmToken }}
+    - name: checkout
+      uses: actions/checkout@v7.0.1
+    - name: setupBun
+      uses: oven-sh/setup-bun@v2.2.0
+      with:
+        bun-version: latest
+    - name: install
+      run: bun install --frozen-lockfile
+    - name: check
+      run: bun run check
+    - name: publish
+      run: bun publish
+      env:
+        NPM_CONFIG_TOKEN: ${{ secrets.npmToken }}
