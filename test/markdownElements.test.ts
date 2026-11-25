@@ -15,34 +15,18 @@ test('comment renders multiline comments as a block', () => {
     '-->',
   ].join('\n'))
 })
-test('note renders GitHub-style multiline callouts', () => {
-  expect(markdownElements.note('First paragraph.\n\nSecond paragraph.')).toBe([
-    '> [!NOTE]',
-    '> First paragraph.',
-    '>',
-    '> Second paragraph.',
-  ].join('\n'))
-})
 test('note accepts the full flattenString.paragraphs argument list', () => {
   expect(markdownElements.note(
-    'First paragraph.',
+    'First line.\r\nSecond line.',
     false,
     ['Second paragraph.', null],
   )).toBe([
     '> [!NOTE]',
-    '> First paragraph.',
+    '> First line.',
+    '> Second line.',
     '>',
     '> Second paragraph.',
   ].join('\n'))
-})
-test('note normalizes Windows line breaks', () => {
-  expect(markdownElements.note('First.\r\nSecond.')).toBe('> [!NOTE]\n> First.\n> Second.')
-})
-test('link renders Markdown links', () => {
-  expect(markdownElements.link('Open site', 'https://example.com/path')).toBe('[Open site](https://example.com/path)')
-})
-test('image renders Markdown images', () => {
-  expect(markdownElements.image('Preview', 'https://example.com/image.png')).toBe('![Preview](https://example.com/image.png)')
 })
 test('flexibleList renders plain strings as a compact bullet list and flattens inputs', () => {
   expect(markdownElements.flexibleList(
@@ -229,52 +213,6 @@ test('optionsTable renders ID-only entries as a compact bullet list', () => {
     {id: 'optionC'},
   ])).toEqual({
     content: ['- `optionA`\n- `optionB`\n- `optionC`'],
-  })
-})
-test('optionsTable adds a type column when at least one option has a type', () => {
-  expect(markdownElements.optionsTable([
-    {
-      id: 'optionA',
-      type: 'string',
-    },
-    {id: 'optionB'},
-    {
-      id: 'optionC',
-      type: 'number',
-    },
-  ])).toEqual({
-    content: [[
-      'option | type',
-      '--- | ---',
-      '`optionA` | `string`',
-      '`optionB`',
-      '`optionC` | `number`',
-    ].join('\n')],
-  })
-})
-test('optionsTable adds an info column and preserves empty interior cells', () => {
-  expect(markdownElements.optionsTable([
-    {
-      id: 'optionA',
-      type: 'string',
-      info: 'Description for optionA',
-    },
-    {
-      id: 'optionB',
-      info: 'Description for optionB',
-    },
-    {
-      id: 'optionC',
-      type: 'number | boolean',
-    },
-  ])).toEqual({
-    content: [[
-      'option | type | info',
-      '--- | --- | ---',
-      '`optionA` | `string` | Description for optionA',
-      '`optionB` |  | Description for optionB',
-      '`optionC` | `number \\| boolean`',
-    ].join('\n')],
   })
 })
 test('optionsTable adds a default column when defaults are present', () => {

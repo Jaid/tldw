@@ -1,23 +1,14 @@
 import type {ResolvedConfig, TypedOption} from '../config.schema.ts'
 import type {OptionsEntries} from './markdownElements.ts'
 
+import alphabeticalCollator from './collator.ts'
+import {normalizeOptionsEntries} from './markdownElements.ts'
 import {formatPropertyId} from './propertyId.ts'
 
 type PropsConfig = Exclude<ResolvedConfig['props'], false>
 type PropsOrder = PropsConfig['order']
 
-const alphabeticalCollator = new Intl.Collator(undefined)
 const naturalCollator = new Intl.Collator(undefined, {numeric: true})
-const isTypedOptionArray = (entries: OptionsEntries): entries is ReadonlyArray<TypedOption> => Array.isArray(entries)
-const normalizeEntries = (entries: OptionsEntries): Array<TypedOption> => {
-  if (isTypedOptionArray(entries)) {
-    return entries.map(entry => ({...entry}))
-  }
-  return Object.entries(entries).map(([id, entry]) => ({
-    id,
-    ...entry,
-  }))
-}
 const getJaidGroup = (id: string) => {
   if (id === 'key') {
     return 0
@@ -49,8 +40,8 @@ const compareJaid = (a: TypedOption, b: TypedOption) => {
   return naturalCollator.compare(idA, idB)
 }
 
-export default (entries: OptionsEntries, order: PropsOrder): Array<TypedOption> => {
-  const normalized = normalizeEntries(entries)
+export default (entries: OptionsEntries, order: PropsOrder): ReadonlyArray<TypedOption> => {
+  const normalized = normalizeOptionsEntries(entries)
   if (order === 'original') {
     return normalized
   }

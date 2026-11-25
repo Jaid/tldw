@@ -1,5 +1,4 @@
 import type {TypedOption} from '../config.schema.ts'
-import type {UsageOptionEntry, UsageOptions} from '../lib/types.ts'
 import type {PropertiesData} from './base/PropertiesSection.ts'
 import type {SectionLoadResult} from './base/Section.ts'
 
@@ -8,30 +7,21 @@ import * as path from 'forward-slash-path'
 import readUsageOptions from '../lib/readUsageOptions.ts'
 import {PropertiesSection} from './base/PropertiesSection.ts'
 
-const toTypedOption = (entry: UsageOptionEntry): TypedOption => {
-  const {name, ...definition} = entry
-  return {
-    id: name,
-    ...definition,
-  }
-}
-
 export class OptionsSection extends PropertiesSection {
   readonly id = 'options'
-  #options: UsageOptions | null = null
+  #options: Array<TypedOption> = []
 
   override getPriority() {
     return 150
   }
 
   protected override getProperties(): PropertiesData | null {
-    const options = this.#options
     const config = this.context.config.options
-    if (!options || config === false) {
+    if (!this.#options.length || config === false) {
       return null
     }
     return {
-      entries: options.entries.map(toTypedOption),
+      entries: this.#options,
       style: config.style,
     }
   }
@@ -42,6 +32,5 @@ export class OptionsSection extends PropertiesSection {
       readUsageOptions(path.join(this.context.args.configDirectory, 'usageOptions.yml'), this.context.projectDirectory),
     ])
     this.#options = options
-    return true
   }
 }

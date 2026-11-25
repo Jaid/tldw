@@ -1,4 +1,4 @@
-import type {bannerDefinitionSchema, Config, customShieldSchema, ResolvedConfig, shieldsListSchema, TypedOption} from '../config.schema.ts'
+import type {bannerDefinitionSchema, Config, customShieldSchema, ResolvedConfig, shieldsListSchema} from '../config.schema.ts'
 import type {FlexibleListItem} from './markdownElements.ts'
 import type zod from 'zod'
 
@@ -39,14 +39,6 @@ export interface PackageData {
   type?: string
   version: string
   webpackConfigJaid?: string
-}
-
-export type UsageOptionEntry = Omit<TypedOption, 'id'> & {
-  name: string
-}
-
-export interface UsageOptions {
-  entries: Array<UsageOptionEntry>
 }
 
 export interface CliArgs {

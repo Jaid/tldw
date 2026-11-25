@@ -56,7 +56,7 @@ export type {DefaultValue} from './lib/defaultValue.ts'
 export type {PackageManager} from './lib/packageManagers.ts'
 export {formatPropertyId, propertyIdSchema} from './lib/propertyId.ts'
 export type {PropertyId} from './lib/propertyId.ts'
-export type {Arrayable, BannerConfig, BannerDefinition, CliArgs, Config, ConfiguredShield, Context, CustomShieldDefinition, PackageData, ShieldsConfig, UsageOptionEntry, UsageOptions, WriteReadmeResult} from './lib/types.ts'
+export type {Arrayable, BannerConfig, BannerDefinition, CliArgs, Config, ConfiguredShield, Context, CustomShieldDefinition, PackageData, ShieldsConfig, WriteReadmeResult} from './lib/types.ts'
 export * from './sections/index.ts'
 
 export {ReadmeSection} from './sections/ReadmeSection.ts'

@@ -1,4 +1,4 @@
-import type {UsageOptionEntry, UsageOptions} from './types.ts'
+import type {TypedOption} from '../config.schema.ts'
 
 import * as path from 'forward-slash-path'
 
@@ -14,57 +14,34 @@ interface ActionInput {
 interface ActionInfo {
   inputs?: Record<string, ActionInput>
 }
-const sortEntries = (entryA: UsageOptionEntry, entryB: UsageOptionEntry) => {
-  if (entryA.required && !entryB.required) {
-    return -1
-  }
-  if (entryB.required && !entryA.required) {
-    return 1
-  }
-  return collator.compare(entryA.name, entryB.name)
-}
-const toUsageOptionEntry = (name: string, value: unknown): UsageOptionEntry => {
+const toDefinition = (value: unknown): Omit<TypedOption, 'id'> => {
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return {
-      name,
-      ...typedOptionDefinitionSchema.parse(value),
-    }
+    return typedOptionDefinitionSchema.parse(value)
   }
-  return {
-    name,
-    default: value,
-  }
+  return {default: value}
 }
 
-export default async (file: string, projectDirectory: string): Promise<UsageOptions | null> => {
+export default async (file: string, projectDirectory: string) => {
   const [options, actionInfo] = await Promise.all([
     readOptionalYaml<Record<string, unknown>>(file),
     readOptionalYaml<ActionInfo>(path.join(projectDirectory, 'action.yml')),
   ])
-  const optionEntries = Object.entries(options ?? {}).map(([name, values]) => toUsageOptionEntry(name, values))
-  if (actionInfo?.inputs) {
-    for (const [inputId, input] of Object.entries(actionInfo.inputs)) {
-      let optionEntry = optionEntries.find(entry => entry.name === inputId)
-      if (!optionEntry) {
-        optionEntry = {name: inputId}
-        optionEntries.push(optionEntry)
-      }
-      if (optionEntry.info === undefined && typeof input.description === 'string') {
-        optionEntry.info = input.description
-      }
-      if (!Object.hasOwn(optionEntry, 'default') && !Object.hasOwn(optionEntry, 'defaultRaw') && Object.hasOwn(input, 'default')) {
-        optionEntry.default = input.default
-      }
-      if (optionEntry.required === undefined && typeof input.required === 'boolean') {
-        optionEntry.required = input.required
-      }
+  const entries = new Map(Object.entries(options ?? {}).map(([id, value]) => [id, toDefinition(value)]))
+  for (const [id, input] of Object.entries(actionInfo?.inputs ?? {})) {
+    const entry = entries.get(id) ?? {}
+    if (typeof input.description === 'string') {
+      entry.info ??= input.description
     }
+    if (!Object.hasOwn(entry, 'default') && !Object.hasOwn(entry, 'defaultRaw') && Object.hasOwn(input, 'default')) {
+      entry.default = input.default
+    }
+    if (typeof input.required === 'boolean') {
+      entry.required ??= input.required
+    }
+    entries.set(id, entry)
   }
-  if (optionEntries.length === 0) {
-    return null
-  }
-  optionEntries.sort(sortEntries)
-  return {
-    entries: optionEntries,
-  }
+  return [...entries].map(([id, entry]) => ({
+    id,
+    ...entry,
+  })).toSorted((a, b) => Number(Boolean(b.required)) - Number(Boolean(a.required)) || collator.compare(a.id, b.id))
 }
