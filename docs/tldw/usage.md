@@ -1,4 +1,14 @@
-The generated README combines package metadata, section configuration and documentation files.
+Run `bunx tldw` in a project to generate `readme.md`. Use `--package-file` to select another project. The default config directory and license are relative to that package; `--output-file` and other explicit paths are relative to the working directory. Run `bunx tldw --help` for the flags.
+
+The same defaults apply to the Bun API:
+
+```ts
+import {writeReadme} from 'tldw'
+
+const {status, outputFile, readmeText, bytes} = await writeReadme()
+```
+
+`status` is `created`, `overwritten` or `unchanged`. An identical README is left on disk without updating its timestamp.
 
 # configuration
 
@@ -57,7 +67,7 @@ export default {
 
 # section options
 
-Built-in sections have top-level configuration keys matching their IDs. `false` disables the entire section, including discovered Markdown and child loaders. `true` enables the section with defaults; sections with options also accept an object. An omitted key retains the normal default behavior.
+Built-in sections have top-level configuration keys matching their IDs. `false` disables the entire section, including discovered Markdown and child loaders. Except for `page`, `true` enables a section with defaults. An omitted key retains the normal default behavior.
 
 | Key | Section-specific options |
 | --- | --- |
@@ -65,6 +75,7 @@ Built-in sections have top-level configuration keys matching their IDs. `false` 
 | `description` | `personal`, `link` and `linkName` |
 | `shields` | `items`: one row or an array of rows; `exclude`: shield IDs to omit; `githubActions`: override workflow detection |
 | `banner` | `text`, `font`, `topColor` and `bottomColor`; a string is shorthand for `text` |
+| `page` | one URL, an array of URLs or `{url: …}`; displays centered links below the title |
 | `cliUsage` | `binName`: select a command or use `true` for automatic selection; `example`: the example shell command |
 | `environmentVariables` | `values`: environment-variable descriptions, merged with `envVars.yml` |
 | `features` | `items`: strings or `{title, description}` objects; defaults to `package.json#features` |
@@ -77,11 +88,11 @@ Built-in sections have top-level configuration keys matching their IDs. `false` 
 
 `banner` is off by default. The default shield row contains the npm version and license when provided; the Bun shield is available only when configured explicitly. `shields: false` disables the top shield section; `shields.exclude` also applies to badges embedded in other sections. `cliUsage` automatically selects a command for global installation; otherwise it needs an explicit `binName`. `tryInBrowser: true` explicitly enables browser instructions and `tryInBrowser: false` disables the entire section.
 
-`development` defaults to `false`. `development: true` or `development: {}` enables the generated development commands. A conventional `development.md` also enables the section when the key is omitted, while explicit `development: false` still suppresses it.
+`development: true` or `development: {}` enables generated development commands. When the key is omitted, a conventional `development.md` enables the section. Explicit `development: false` suppresses it even when the file exists.
 
 Document-wide settings live under `tldw`. `tldw.needsNodeRuntime` is shared by Installation and TryInBrowser; when it is `false`, browser instructions are automatically enabled unless explicitly disabled. `tldw.maxBlankLines` is a nonnegative integer and defaults to `1`. `tldw.svgStrategy` controls generated SVG output and defaults to `file`; `bundleSvg` inserts raw SVG markup and `bundleImg` inserts an `<img>` with a base64 data URL. `tldw.terminal.prompt` defaults to `false`; `true` prepends an automatically derived prompt such as `> bun ./minimalExample.ts` to generated terminal screenshots, with `> ` rendered in green and the script path rendered in blue, while a string is inserted verbatim as the prompt line. `tldw.terminal.columns` defaults to `120` and controls the generated terminal grid width. `tldw.terminal.decoration` defaults to `false`; `windowsTerminal` adds Windows Terminal chrome and uses the current package name as the tab title. `tldw.terminal.width` defaults to `768`; a positive integer limits the displayed terminal image width in pixels without changing its columns or generated SVG grid, while `false` disables the display-width limit.
 
-Previous flat options must move into their owning section: `packageManagers` becomes `installation.packageManagers`, `versionInInstallation` becomes `installation.version`, `personal` becomes `description.personal`, `excludeShields` becomes `shields.exclude`, `binExample` becomes `cliUsage.example` and `renderComment` becomes `generationComment`. Installation modes `prod` and `dev` are now `production` and `development`.
+Browser examples import the versioned ESM entry from jsDelivr. GitHub-specific badges and GitHub Packages instructions require a GitHub repository in `package.json`; projects hosted elsewhere can still use npm badges, local development scripts and license text.
 
 # file-backed sections
 
@@ -95,7 +106,7 @@ Custom section titles are derived from their IDs, such as `sampleConfig → samp
 
 Section Markdown can live directly in `docs` or in `docs/tldw`. If both files exist, direct `docs` content is rendered first. This discovery continues alongside custom file-backed sections.
 
-Available headed IDs are `intro`, `screenshots`, `features`, `installation`, `setup`, `warning`, `minimalExample`, `example`, `usage`, `advancedUsage`, `options`, `api`, `props`, `tryInBrowser`, `cliUsage`, `urlQueryParameters`, `environmentVariables`, `notes`, `related`, `faq`, `legal`, `architecture`, `development` and `license`.
+Available headed IDs, in display order, are `intro`, `screenshots`, `minimalExample`, `features`, `installation`, `requirements`, `setup`, `warning`, `example`, `usage`, `advancedUsage`, `options`, `api`, `props`, `tryInBrowser`, `cliUsage`, `urlQueryParameters`, `environmentVariables`, `notes`, `related`, `faq`, `legal`, `architecture`, `development`, `license` and `thirdParties`.
 
 `description` is inline beneath the README title and `result` is inline within Example. Headings within fragments are relative: their shallowest heading is placed directly beneath the containing section while deeper headings retain their relative hierarchy. Heading-like text inside fenced code is unchanged.
 

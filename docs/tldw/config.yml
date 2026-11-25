@@ -1,3 +1,4 @@
 banner: true
 installation:
   type: development
+  packageManagers: bun
