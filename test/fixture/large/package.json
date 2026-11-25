@@ -21,7 +21,6 @@
     "test": "bun test",
     "test:dev": "bun test --watch"
   },
-  "webpackConfigJaid": "LargeFixtureClass",
   "features": [
     "automatic section composition",
     {

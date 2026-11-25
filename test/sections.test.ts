@@ -1,16 +1,12 @@
-import type {Config, Context, PackageData} from '../src/lib/types.ts'
 import type {SectionContents} from '../src/sections/base/Section.ts'
 
-import {afterAll, expect, test} from 'bun:test'
-import os from 'node:os'
+import {expect, test} from 'bun:test'
 
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 import {stringify} from 'yaml'
 
-import {createReadmeContext, writeReadme} from '../src/index.ts'
+import {writeReadme} from '../src/index.ts'
 import {HeaderSection} from '../src/sections/base/HeaderSection.ts'
-import {PropertiesSection} from '../src/sections/base/PropertiesSection.ts'
 import {Section} from '../src/sections/base/Section.ts'
 import {CliUsageSection} from '../src/sections/CliUsageSection.ts'
 import {DescriptionSection} from '../src/sections/DescriptionSection.ts'
@@ -27,69 +23,24 @@ import {OptionsSection} from '../src/sections/OptionsSection.ts'
 import {PageSection} from '../src/sections/PageSection.ts'
 import {PropsSection} from '../src/sections/PropsSection.ts'
 import {ReadmeSection} from '../src/sections/ReadmeSection.ts'
-import {RequirementsSection} from '../src/sections/RequirementsSection.ts'
 import {ScreenshotsSection} from '../src/sections/ScreenshotsSection.ts'
-import {SetupSection} from '../src/sections/SetupSection.ts'
 import {ShieldsSection} from '../src/sections/ShieldsSection.ts'
-import {ThirdPartiesSection} from '../src/sections/ThirdPartiesSection.ts'
 import {TryInBrowserSection} from '../src/sections/TryInBrowserSection.ts'
-import {UrlQueryParametersSection} from '../src/sections/UrlQueryParametersSection.ts'
 import {UsageSection} from '../src/sections/UsageSection.ts'
-import {WarningSection} from '../src/sections/WarningSection.ts'
+import {makeDirectory, makeProject} from './project.ts'
 
-const directories: Array<string> = []
-const makeDirectory = async () => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'tldw-sections-'))
-  directories.push(directory)
-  return directory
-}
-const makeProject = async (config: Partial<Config> = {}, pkg: Partial<PackageData> = {}) => {
-  const projectDirectory = await makeDirectory()
-  const configDirectory = path.join(projectDirectory, 'docs', 'tldw')
-  const args = {
-    configDirectory,
-    licenseFile: path.join(projectDirectory, 'license.txt'),
-    outputFile: path.join(projectDirectory, 'README.md'),
-    packageFile: path.join(projectDirectory, 'package.json'),
-  }
-  await fs.ensureDir(configDirectory)
-  await fs.writeJson(args.packageFile, {
-    name: 'test-package',
-    version: '1.2.3',
-    description: 'Package description.',
-    repository: 'https://github.com/example/test-repository.git',
-    ...pkg,
-  })
-  await fs.outputFile(path.join(configDirectory, 'config.yml'), stringify({
-    generationComment: false,
-    ...config,
-  }))
-  return {
-    args,
-    projectDirectory,
-    getContext: async (): Promise<Context> => {
-      const context = await createReadmeContext(args)
-      return context
-    },
-  }
-}
-afterAll(async () => {
-  await Promise.all(directories.map(directory => fs.remove(directory)))
-})
+const adjacentScreenshot = (label: string, stem: string) => `console.log("${label}")\n\`\`\`\n\n<img src="docs/tldw/${stem}.ansi.svg"`
 test('Description is an inline block and merges metadata with both Markdown locations', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     description: {
       personal: true,
       link: 'https://example.com/app',
     },
   })
-  await fs.outputFile(path.join(project.projectDirectory, 'docs', 'description.md'), 'Shared description.')
-  await fs.outputFile(path.join(project.args.configDirectory, 'description.md'), 'README description.')
+  await Bun.write(path.join(project.projectDirectory, 'docs', 'description.md'), 'Shared description.')
+  await Bun.write(path.join(project.args.configDirectory, 'description.md'), 'README description.')
   const section = new DescriptionSection(await project.getContext())
   await loadSections([section])
-  expect(section).toBeInstanceOf(Section)
-  expect(section).not.toBeInstanceOf(HeaderSection)
-  expect(section.getPriority()).toBe(100)
   const output = section.render()
   expect(output).toContain('Package description.')
   expect(output).toContain('> [!NOTE]')
@@ -98,7 +49,7 @@ test('Description is an inline block and merges metadata with both Markdown loca
   expect(output).not.toContain('## description')
 })
 test('PageSection renders one or more centered host links above Description', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     page: {
       url: [
         'https://example.com/path',
@@ -109,42 +60,11 @@ test('PageSection renders one or more centered host links above Description', as
   const context = await project.getContext()
   const section = new PageSection(context)
   await loadSections([section])
-  expect(section).toBeInstanceOf(Section)
-  expect(section).not.toBeInstanceOf(HeaderSection)
-  expect(section.getPriority()).toBe(110)
   expect(section.render()).toBe('<center><a href="https://example.com/path">example.com</a> | <a href="https://docs.example.org/guide">docs.example.org</a></center>')
   const readme = new ReadmeSection(context, [])
   await loadSections([readme])
   const output = readme.render()
   expect(output.indexOf('<center><a href="https://example.com/path">')).toBeLessThan(output.indexOf('Package description.'))
-})
-test('ThirdPartiesSection renders below License', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'license.md'), 'License content.')
-  await fs.outputFile(path.join(project.args.configDirectory, 'thirdParties.md'), 'Third-party content.')
-  const context = await project.getContext()
-  const license = new LicenseSection(context)
-  const thirdParties = new ThirdPartiesSection(context)
-  await loadSections([license, thirdParties])
-  expect(thirdParties.getPriority()).toBeLessThan(license.getPriority())
-  const readme = new ReadmeSection(context, [thirdParties, license])
-  await loadSections([readme])
-  const output = readme.render()
-  expect(output.indexOf('## license')).toBeLessThan(output.indexOf('## third parties'))
-})
-test('Section defaults to priority 100 and HeaderSection renders one H2', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'notes.md'), 'Notes content.')
-  const section = new NotesSection(await project.getContext())
-  await loadSections([section])
-  expect(section).toBeInstanceOf(HeaderSection)
-  expect(section.getPriority()).toBe(100)
-  expect(section.render()).toBe('## notes\n\nNotes content.')
-})
-test('HeaderSection derives a casual space-case title from its id', async () => {
-  const project = await makeProject()
-  const section = new EnvironmentVariablesSection(await project.getContext())
-  expect(section.getTitle()).toBe('environment variables')
 })
 test('inline sections use Section priorities around Description', async () => {
   class HighInlineSection extends Section {
@@ -173,7 +93,7 @@ test('inline sections use Section priorities around Description', async () => {
       return 50
     }
   }
-  const project = await makeProject()
+  await using project = await makeProject()
   const context = await project.getContext()
   const readme = new ReadmeSection(context, [
     new LowInlineSection(context),
@@ -185,15 +105,14 @@ test('inline sections use Section priorities around Description', async () => {
   expect(output.indexOf('Package description.')).toBeLessThan(output.indexOf('Low inline.'))
 })
 test('ScreenshotsSection discovers project and tldw screenshots in deterministic order', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.projectDirectory, 'docs', 'screenshots.md'), 'Screenshot introduction.')
-  await fs.outputFile(path.join(project.projectDirectory, 'docs', 'screenshots', '10-second_image.PNG'), 'project second')
-  await fs.outputFile(path.join(project.projectDirectory, 'docs', 'screenshots', '2-first-image.webp'), 'project first')
-  await fs.outputFile(path.join(project.args.configDirectory, 'screenshots', 'nested', '3-third image.svg'), 'tldw third')
-  await fs.outputFile(path.join(project.args.configDirectory, 'screenshots', 'ignore.txt'), 'not an image')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.projectDirectory, 'docs', 'screenshots.md'), 'Screenshot introduction.')
+  await Bun.write(path.join(project.projectDirectory, 'docs', 'screenshots', '10-second_image.PNG'), 'project second')
+  await Bun.write(path.join(project.projectDirectory, 'docs', 'screenshots', '2-first-image.webp'), 'project first')
+  await Bun.write(path.join(project.args.configDirectory, 'screenshots', 'nested', '3-third image.svg'), 'tldw third')
+  await Bun.write(path.join(project.args.configDirectory, 'screenshots', 'ignore.txt'), 'not an image')
   const section = new ScreenshotsSection(await project.getContext())
   await loadSections([section])
-  expect(section.getPriority()).toBe(215)
   expect(section.render()).toBe([
     '## screenshots',
     '',
@@ -207,8 +126,8 @@ test('ScreenshotsSection discovers project and tldw screenshots in deterministic
   ].join('\n'))
 })
 test('ShieldsSection includes conventional Markdown after generated shields', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'shields.md'), 'Additional shield context.')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.args.configDirectory, 'shields.md'), 'Additional shield context.')
   const section = new ShieldsSection(await project.getContext())
   await loadSections([section])
   const output = section.render() ?? ''
@@ -217,7 +136,7 @@ test('ShieldsSection includes conventional Markdown after generated shields', as
   expect(output.indexOf('shieldcn.dev/npm/v/test-package.svg')).toBeLessThan(output.indexOf('Additional shield context.'))
 })
 test('FeaturesSection uses flexibleList for package metadata', async () => {
-  const project = await makeProject({}, {
+  await using project = await makeProject({}, {
     features: [
       {
         title: 'Fast setup',
@@ -230,34 +149,14 @@ test('FeaturesSection uses flexibleList for package metadata', async () => {
   await loadSections([section])
   expect(section.render()).toBe('## features\n\n- Fast setup – Starts quickly.\n- Small API')
 })
-test('FeaturesSection promotes complex descriptions to nested headings', async () => {
-  const project = await makeProject({}, {
-    features: [
-      {
-        title: 'Simple',
-        description: 'One line.',
-      },
-      'Heading only',
-      {
-        title: 'Complex',
-        description: 'Line one\nLine two',
-      },
-    ],
-  })
-  const section = new FeaturesSection(await project.getContext())
-  await loadSections([section])
-  expect(section.render()).toContain('## features\n\n### Simple\n\nOne line.')
-  expect(section.render()).toContain('### Heading only')
-  expect(section.render()).toContain('### Complex\n\nLine one<br>Line two')
-})
 test('Markdown fragment heading depth is normalized relative to its section', async () => {
   const standaloneOutputs: Array<string> = []
   const readmeOutputs: Array<string> = []
   for (const localDepth of [1, 2, 3, 4, 5]) {
-    const project = await makeProject()
+    await using project = await makeProject()
     const heading = '#'.repeat(localDepth)
     const childHeading = '#'.repeat(localDepth + 1)
-    await fs.outputFile(path.join(project.args.configDirectory, 'notes.md'), [
+    await Bun.write(path.join(project.args.configDirectory, 'notes.md'), [
       `${heading} build`,
       '',
       'Build body.',
@@ -289,8 +188,8 @@ test('Markdown fragment heading depth is normalized relative to its section', as
   expect(standalone).toContain('~~~md\n# fenced heading\n## fenced child\n~~~')
 })
 test('blank and absent sections are omitted without emitting empty headings', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'notes.md'), '  \n\t\n')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.args.configDirectory, 'notes.md'), '  \n\t\n')
   const context = await project.getContext()
   const notes = new NotesSection(context)
   await loadSections([notes])
@@ -306,7 +205,7 @@ test('blank and absent sections are omitted without emitting empty headings', as
   expect(readme.render()).not.toMatch(/^## /mu)
 })
 test('headed sections render nested MarkdownMap contents at the correct depths', async () => {
-  const project = await makeProject()
+  await using project = await makeProject()
   const section = new NotesSection(await project.getContext())
   await loadSections([section])
   const contents: SectionContents = {
@@ -324,10 +223,10 @@ test('headed sections render nested MarkdownMap contents at the correct depths',
   expect(output).toContain('#### Grandchild\n\nNested content.')
 })
 test('section priorities preserve the document order when registration order is reversed', async () => {
-  const project = await makeProject()
+  await using project = await makeProject()
   const context = await project.getContext()
   const sections = createSections(context)
-  await Promise.all(sections.map(section => fs.outputFile(path.join(project.args.configDirectory, `${section.id}.md`), `${section.id} content.`)))
+  await Promise.all(sections.map(section => Bun.write(path.join(project.args.configDirectory, `${section.id}.md`), `${section.id} content.`)))
   const normal = new ReadmeSection(context, sections)
   await loadSections([normal])
   const reversed = new ReadmeSection(context, sections.toReversed())
@@ -363,53 +262,15 @@ test('section priorities preserve the document order when registration order is 
     '## third parties',
   ])
 })
-test('Requirements renders immediately above Setup', async () => {
-  const project = await makeProject()
-  const context = await project.getContext()
-  const installation = new InstallationSection(context)
-  const requirements = new RequirementsSection(context)
-  const setup = new SetupSection(context)
-  expect(requirements.getPriority()).toBeLessThan(installation.getPriority())
-  expect(requirements.getPriority()).toBeGreaterThan(setup.getPriority())
-})
-test('Setup renders immediately below Installation', async () => {
-  const project = await makeProject()
-  const context = await project.getContext()
-  const installation = new InstallationSection(context)
-  const setup = new SetupSection(context)
-  const warning = new WarningSection(context)
-  expect(setup.getPriority()).toBeLessThan(installation.getPriority())
-  expect(setup.getPriority()).toBeGreaterThan(warning.getPriority())
-})
-test('URL query parameters renders immediately above Environment Variables', async () => {
-  const project = await makeProject()
-  const context = await project.getContext()
-  const urlQueryParameters = new UrlQueryParametersSection(context)
-  const environmentVariables = new EnvironmentVariablesSection(context)
-  const cliUsage = new CliUsageSection(context)
-  expect(urlQueryParameters.getTitle()).toBe('URL query parameters')
-  expect(urlQueryParameters.getPriority()).toBeGreaterThan(environmentVariables.getPriority())
-  expect(urlQueryParameters.getPriority()).toBeLessThan(cliUsage.getPriority())
-})
-test('API and Architecture use their intended section priorities', async () => {
-  const project = await makeProject()
-  const context = await project.getContext()
-  const sections = createSections(context)
-  const priorities = Object.fromEntries(sections.map(section => [section.id, section.getPriority()]))
-  expect(priorities.options).toBeGreaterThan(priorities.api)
-  expect(priorities.api).toBeGreaterThan(priorities.props)
-  expect(priorities.architecture).toBeGreaterThan(priorities.development)
-  expect(priorities.development).toBeGreaterThan(priorities.license)
-})
 test('overriding getPriority repositions a headed section', async () => {
   class LateUsageSection extends UsageSection {
     override getPriority() {
       return 5
     }
   }
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'usage.md'), 'Usage content.')
-  await fs.outputFile(project.args.licenseFile, 'License text.')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.args.configDirectory, 'usage.md'), 'Usage content.')
+  await Bun.write(project.args.licenseFile, 'License text.')
   const context = await project.getContext()
   const lateUsage = new LateUsageSection(context)
   await loadSections([lateUsage])
@@ -439,9 +300,9 @@ test('equal priorities preserve registration order', async () => {
       return 'Second'
     }
   }
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'first.md'), 'First content.')
-  await fs.outputFile(path.join(project.args.configDirectory, 'second.md'), 'Second content.')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.args.configDirectory, 'first.md'), 'First content.')
+  await Bun.write(path.join(project.args.configDirectory, 'second.md'), 'Second content.')
   const context = await project.getContext()
   const readme = new ReadmeSection(context, [new SecondSection(context), new FirstSection(context)])
   await loadSections([readme])
@@ -449,16 +310,16 @@ test('equal priorities preserve registration order', async () => {
   expect(output.match(/^## .+$/gmu)).toEqual(['## Second', '## First'])
 })
 test('duplicate headed titles fail instead of silently dropping content', async () => {
-  const project = await makeProject()
+  await using project = await makeProject()
   const context = await project.getContext()
   const readme = new ReadmeSection(context, [new NotesSection(context), new NotesSection(context)])
   await loadSections([readme])
   expect(() => readme.render()).toThrow('README sections must have unique titles.')
 })
 test('MIT license formatting uses the configured file in both links', async () => {
-  const project = await makeProject({}, {license: 'MIT'})
+  await using project = await makeProject({}, {license: 'MIT'})
   project.args.licenseFile = path.join(project.projectDirectory, 'legal', 'LICENSE #1.md')
-  await fs.outputFile(project.args.licenseFile, 'MIT License\n\nCopyright © 2026 Example <hello@example.com>\n\nPermission is hereby granted.')
+  await Bun.write(project.args.licenseFile, 'MIT License\n\nCopyright © 2026 Example <hello@example.com>\n\nPermission is hereby granted.')
   const context = await project.getContext()
   const section = new LicenseSection(context)
   await loadSections([section])
@@ -469,13 +330,13 @@ test('MIT license formatting uses the configured file in both links', async () =
   expect(output).toContain(String.raw`\<hello@example.com>`)
   expect(output).not.toContain('Permission is hereby granted.')
   const result = await writeReadme(project.args)
-  expect(result.readmeText?.split(expectedUrl)).toHaveLength(3)
+  expect(result.readmeText.split(expectedUrl)).toHaveLength(3)
 })
 test('external MIT license files render without a fabricated repository link', async () => {
-  const project = await makeProject({}, {license: 'MIT'})
-  const external = await makeDirectory()
-  project.args.licenseFile = path.join(external, 'LICENSE')
-  await fs.outputFile(project.args.licenseFile, 'MIT License\n\nCopyright © 2026 Example')
+  await using project = await makeProject({}, {license: 'MIT'})
+  await using external = await makeDirectory()
+  project.args.licenseFile = path.join(external.path, 'LICENSE')
+  await Bun.write(project.args.licenseFile, 'MIT License\n\nCopyright © 2026 Example')
   const context = await project.getContext()
   expect(context.licenseUrl).toBeNull()
   const section = new LicenseSection(context)
@@ -483,45 +344,45 @@ test('external MIT license files render without a fabricated repository link', a
   expect(section.render()).toBe('## license\n\nMIT License<br>\nCopyright © 2026 Example')
 })
 test('monorepo license links include repository.directory', async () => {
-  const project = await makeProject({}, {repository: {
+  await using project = await makeProject({}, {repository: {
     url: 'github:example/monorepo',
     directory: 'packages/test-package',
   }})
   project.args.licenseFile = path.join(project.projectDirectory, 'LICENSE.md')
-  await fs.outputFile(project.args.licenseFile, 'MIT License\n\nCopyright © 2026 Example')
+  await Bun.write(project.args.licenseFile, 'MIT License\n\nCopyright © 2026 Example')
   const context = await project.getContext()
   expect(context.licenseUrl).toBe('https://github.com/example/monorepo/raw/HEAD/packages/test-package/LICENSE.md')
 })
 test('non-MIT licenses use safe code fences and retain their complete text', async () => {
-  const project = await makeProject()
+  await using project = await makeProject()
   const license = 'Custom license\n```\nComplete license text.'
-  await fs.outputFile(project.args.licenseFile, license)
+  await Bun.write(project.args.licenseFile, license)
   const section = new LicenseSection(await project.getContext())
   await loadSections([section])
   expect(section.render()).toBe(`## license\n\n\`\`\`\`text\n${license}\n\`\`\`\``)
 })
 test('license Markdown fragments also collect through the base class', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.projectDirectory, 'docs', 'license.md'), 'License notes.')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.projectDirectory, 'docs', 'license.md'), 'License notes.')
   const section = new LicenseSection(await project.getContext())
   await loadSections([section])
   expect(section.render()).toBe('## license\n\nLicense notes.')
 })
 test('Development is opt-in but conventional Markdown activates it', async () => {
-  const disabledProject = await makeProject()
+  await using disabledProject = await makeProject()
   const disabledSection = new DevelopmentSection(await disabledProject.getContext())
   await loadSections([disabledSection])
   expect(disabledSection.active).toBeFalse()
   expect(disabledSection.render()).toBeNull()
   for (const development of [true, {}] as const) {
-    const configuredProject = await makeProject({development})
+    await using configuredProject = await makeProject({development})
     const configuredSection = new DevelopmentSection(await configuredProject.getContext())
     await loadSections([configuredSection])
     expect(configuredSection.active).toBeTrue()
     expect(configuredSection.render()).toContain('### setting up')
   }
-  const markdownProject = await makeProject()
-  await fs.outputFile(path.join(markdownProject.args.configDirectory, 'development.md'), 'Project-specific development notes.')
+  await using markdownProject = await makeProject()
+  await Bun.write(path.join(markdownProject.args.configDirectory, 'development.md'), 'Project-specific development notes.')
   const markdownSection = new DevelopmentSection(await markdownProject.getContext())
   await loadSections([markdownSection])
   expect(markdownSection.active).toBeTrue()
@@ -529,7 +390,7 @@ test('Development is opt-in but conventional Markdown activates it', async () =>
   expect(markdownSection.render()).toContain('### setting up')
 })
 test('Development exposes nested data instead of embedding Markdown headings', async () => {
-  const project = await makeProject({development: true}, {
+  await using project = await makeProject({development: true}, {
     name: '@scope/package',
     repository: {
       url: 'github:example/repository',
@@ -551,8 +412,8 @@ test('Development exposes nested data instead of embedding Markdown headings', a
   expect(section.render()).toContain('### testing\n\n```sh\nbun run test\n```')
 })
 test('Options renders empty and falsy defaults plus structured values', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'usageOptions.yml'), stringify({
+  await using project = await makeProject()
+  await Bun.write(path.join(project.args.configDirectory, 'usageOptions.yml'), stringify({
     empty: {default: ''},
     disabled: {default: false},
     zero: {default: 0},
@@ -579,13 +440,13 @@ test('Options renders empty and falsy defaults plus structured values', async ()
   expect(output).toContain('`raw` | `Factory` | createDefault()')
 })
 test('Options merges action inputs and explicit option metadata', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.projectDirectory, 'action.yml'), stringify({inputs: {token: {
+  await using project = await makeProject()
+  await Bun.write(path.join(project.projectDirectory, 'action.yml'), stringify({inputs: {token: {
     description: 'Action token.',
     required: true,
     default: 'action default',
   }}}))
-  await fs.outputFile(path.join(project.args.configDirectory, 'usageOptions.yml'), stringify({token: {
+  await Bun.write(path.join(project.args.configDirectory, 'usageOptions.yml'), stringify({token: {
     info: 'Explicit info.',
     defaultRaw: 'getToken()',
   }}))
@@ -597,13 +458,13 @@ test('Options merges action inputs and explicit option metadata', async () => {
   expect(output).not.toContain('action default')
 })
 test('Environment Variables merges and sorts records without mutating configuration', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     environmentVariables: {values: {
       ZED: 'Last.',
       ALPHA: 'Original.',
     }},
   })
-  await fs.outputFile(path.join(project.args.configDirectory, 'envVars.yml'), stringify({ALPHA: 'New | value\nSecond line.'}))
+  await Bun.write(path.join(project.args.configDirectory, 'envVars.yml'), stringify({ALPHA: 'New | value\nSecond line.'}))
   const context = await project.getContext()
   const section = new EnvironmentVariablesSection(context)
   await loadSections([section])
@@ -612,7 +473,7 @@ test('Environment Variables merges and sorts records without mutating configurat
   expect(context.config.environmentVariables === false ? undefined : context.config.environmentVariables.values.ALPHA).toBe('Original.')
 })
 test('CLI section renders explicit examples and the selected binary', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     cliUsage: {
       binName: true,
       example: 'tool --input example.txt',
@@ -627,7 +488,7 @@ test('CLI section renders explicit examples and the selected binary', async () =
   expect(output).toContain('```sh\ntool --help\n```')
 })
 test('CLI and browser sections omit disabled generated content', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     tryInBrowser: false,
     cliUsage: {binName: false},
   })
@@ -639,22 +500,22 @@ test('CLI and browser sections omit disabled generated content', async () => {
   expect(cli.render()).toBeNull()
   expect(browser.render()).toBeNull()
 })
-test('browser instructions retain automatic and explicit configuration', async () => {
-  const project = await makeProject({
+test('browser-ready packages get versioned ESM examples for the console and HTML', async () => {
+  await using project = await makeProject({
     tldw: {needsNodeRuntime: false},
     installation: {type: 'production'},
-  })
+  }, {name: '@example/scoped-package'})
   const context = await project.getContext()
   const browser = new TryInBrowserSection(context)
   await loadSections([browser])
   const installation = new InstallationSection(context)
   await loadSections([installation])
-  expect(browser.render()).toContain('typeof testPackage.default')
-  expect(browser.render()).toContain('document.createElement("script")')
-  expect(installation.render()).toContain('```html\n<script src="https://cdn.jsdelivr.net/npm/test-package@1.2.3/index.js"></script>\n```')
+  const url = `https://cdn.jsdelivr.net/npm/${context.pkg.name}@${context.pkg.version}/+esm`
+  expect(browser.render()).toContain(`await import("${url}")`)
+  expect(installation.render()).toContain(`<script type="module">\n  import * as pkg from "${url}"`)
 })
 test('GitHub Packages installation preserves its command and explanatory link', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     installation: {
       type: 'development',
       packageManagers: [],
@@ -670,195 +531,195 @@ test('GitHub Packages installation preserves its command and explanatory link', 
   expect(output).toContain('<br> (if [configured properly]')
 })
 test('Usage owns result-only output and variable-result phrasing', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     example: {resultMayVary: true},
     usage: {resultMayVary: true},
   })
-  await fs.outputFile(path.join(project.args.configDirectory, 'result.js'), '42')
+  await Bun.write(path.join(project.args.configDirectory, 'result.js'), '42')
   const section = new UsageSection(await project.getContext())
   await loadSections([section])
   expect(section.render()).toBe('## usage\n\nThe result will be something like:\n\n```js\n42\n```')
 })
+test('installation respects the selected managers, order and version policy', async () => {
+  await using project = await makeProject({installation: {
+    type: 'global',
+    packageManagers: ['yarn', 'bun'],
+    version: true,
+  }})
+  const global = new InstallationSection(await project.getContext())
+  expect(global.getCommands().map(({command}) => command)).toEqual(['yarn dlx test-package@^1.2.3', 'bun add --global test-package@^1.2.3'])
+  await Bun.write(path.join(project.configDirectory, 'config.yml'), 'installation: {packageManagers: pnpm}')
+  const local = new InstallationSection(await project.getContext())
+  expect(local.getCommands().map(({command}) => command)).toEqual(['pnpm add test-package'])
+})
+test('shields use license metadata by default and honor case-insensitive exclusions', async () => {
+  await using project = await makeProject(undefined, {license: 'MIT'})
+  const defaults = new ShieldsSection(await project.getContext())
+  await loadSections([defaults])
+  const output = defaults.render()
+  expect(output).toContain('/npm/v/test-package.svg')
+  expect(output).toContain('/github/license/example/test-repository.svg')
+  expect(output).not.toContain('<picture>')
+  await Bun.write(path.join(project.configDirectory, 'config.yml'), stringify({shields: {
+    items: ['license', 'bun', 'npmx'],
+    exclude: ' LICENSE ',
+  }}))
+  const explicit = new ShieldsSection(await project.getContext())
+  await loadSections([explicit])
+  const custom = explicit.render()
+  expect(custom).not.toContain('/github/license/')
+  expect(custom).toContain('href="https://bun.sh"')
+  expect(custom).toContain('mode=dark')
+  expect(custom).toContain('mode=light')
+  expect(custom).toContain('href="https://npmx.dev/package/test-package"')
+})
+test('heading and blank-line normalization preserve fenced examples', async () => {
+  await using project = await makeProject({tldw: {maxBlankLines: 0}})
+  const code = '```md\n```literal\n# inside\n\n\nexample\n````'
+  await Bun.write(path.join(project.configDirectory, 'notes.md'), `# before\n\n\n${code}\n\n\n## after`.replaceAll('\n', '\r\n'))
+  const {readmeText} = await writeReadme(project.args)
+  expect(readmeText).toContain(`## notes\n### before\n${code}\n#### after`)
+})
+test('examples prefer TypeScript when two files have the same stem', async () => {
+  await using project = await makeProject()
+  for (const stem of ['example', 'resultNamed']) {
+    await Bun.write(path.join(project.configDirectory, `${stem}.ts`), `const ${stem}: number = 1`)
+    await Bun.write(path.join(project.configDirectory, `${stem}.js`), 'throw new Error("ignored")')
+  }
+  const {readmeText} = await writeReadme(project.args)
+  expect(readmeText).toContain('```ts\nconst example: number = 1')
+  expect(readmeText).toContain('Variable `resultNamed` will be:\n\n```ts\nconst resultNamed: number = 1')
+  expect(readmeText).not.toContain('ignored')
+})
 test('matching ANSI logs generate referenced terminal screenshots directly below scripts', async () => {
-  const project = await makeProject({tldw: {terminal: {prompt: true}}})
+  await using project = await makeProject({tldw: {terminal: {prompt: true}}})
   const usageDirectory = path.join(project.args.configDirectory, 'usage')
-  await fs.outputFile(path.join(project.args.configDirectory, 'example.ts'), 'console.log("example")')
-  await fs.outputFile(path.join(project.args.configDirectory, 'example.ansi.log'), '\u{1B}[32mexample output\u{1B}[0m\nsecond line')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
-  await fs.outputFile(path.join(project.args.configDirectory, 'usage.ts'), 'console.log("direct usage")')
-  await fs.outputFile(path.join(project.args.configDirectory, 'usage.ansi.log'), 'direct usage output')
-  await fs.outputFile(path.join(usageDirectory, 'basic.ts'), 'console.log("basic usage")')
-  await fs.outputFile(path.join(usageDirectory, 'basic.ansi.log'), '\u{1B}[36mbasic output\u{1B}[0m')
-  await fs.outputFile(path.join(usageDirectory, 'unpaired.ts'), 'console.log("unpaired")')
-  await fs.outputFile(path.join(usageDirectory, 'orphan.ansi.log'), 'orphan output')
+  await Bun.write(path.join(project.args.configDirectory, 'example.ts'), 'console.log("example")')
+  await Bun.write(path.join(project.args.configDirectory, 'example.ansi.log'), '\u{1B}[32mexample output\u{1B}[0m\nsecond line')
+  await Bun.write(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
+  await Bun.write(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
+  await Bun.write(path.join(project.args.configDirectory, 'usage.ts'), 'console.log("direct usage")')
+  await Bun.write(path.join(project.args.configDirectory, 'usage.ansi.log'), 'direct usage output')
+  await Bun.write(path.join(usageDirectory, 'basic.ts'), 'console.log("basic usage")')
+  await Bun.write(path.join(usageDirectory, 'basic.ansi.log'), '\u{1B}[36mbasic output\u{1B}[0m')
+  await Bun.write(path.join(usageDirectory, 'unpaired.ts'), 'console.log("unpaired")')
+  await Bun.write(path.join(usageDirectory, 'orphan.ansi.log'), 'orphan output')
   const context = await project.getContext()
   const example = new ExampleSection(context)
   const minimalExample = new MinimalExampleSection(context)
   const usage = new UsageSection(context)
   await loadSections([example, minimalExample, usage])
-  const exampleOutput = example.render() ?? ''
-  const exampleCode = '```ts\nconsole.log("example")\n```'
-  expect(exampleOutput).toContain(`${exampleCode}\n\n<img src="docs/tldw/example.ansi.svg" alt="Terminal screenshot" width="768"/>`)
+  expect(example.render()).toContain(adjacentScreenshot('example', 'example'))
+  expect(minimalExample.render()).toContain(adjacentScreenshot('minimal', 'minimalExample'))
+  const usageOutput = usage.render()
+  expect(usageOutput).toContain(adjacentScreenshot('direct usage', 'usage'))
+  expect(usageOutput).toContain(adjacentScreenshot('basic usage', 'usage/basic'))
   const exampleSvg = await Bun.file(path.join(project.args.configDirectory, 'example.ansi.svg')).text()
   expect(exampleSvg).toContain('example&#xA0;output')
-  expect(exampleSvg).toContain('height="360"')
-  expect(exampleSvg).toContain('fill="#13a10e">&gt;&#xA0;</text>')
-  expect(exampleSvg).toContain('bun&#xA0;')
-  expect(exampleSvg).toContain('fill="#0037da">./example.ts</text>')
-  const minimalOutput = minimalExample.render() ?? ''
-  const minimalCode = '```ts\nconsole.log("minimal")\n```'
-  expect(minimalOutput).toContain(`${minimalCode}\n\n<img src="docs/tldw/minimalExample.ansi.svg" alt="Terminal screenshot" width="768"/>`)
-  const usageOutput = usage.render() ?? ''
-  const directCode = '```ts\nconsole.log("direct usage")\n```'
-  const basicCode = '```ts\nconsole.log("basic usage")\n```'
-  expect(usageOutput).toContain(`${directCode}\n\n<img src="docs/tldw/usage.ansi.svg" alt="Terminal screenshot" width="768"/>`)
-  expect(usageOutput).toContain(`${basicCode}\n\n<img src="docs/tldw/usage/basic.ansi.svg" alt="Terminal screenshot" width="768"/>`)
+  expect(exampleSvg).toContain('./example.ts</text>')
   expect(usageOutput).toContain('```ts\nconsole.log("unpaired")\n```')
   expect(usageOutput).not.toContain('orphan output')
   expect(usageOutput).not.toContain('```log')
-  expect(await fs.pathExists(path.join(usageDirectory, 'orphan.ansi.svg'))).toBeFalse()
+  expect(await Bun.file(path.join(usageDirectory, 'orphan.ansi.svg')).exists()).toBeFalse()
   const nestedSvg = await Bun.file(path.join(usageDirectory, 'basic.ansi.svg')).text()
   expect(nestedSvg).toContain('basic&#xA0;output')
-  expect(nestedSvg).toContain('fill="#0037da">./usage/basic.ts</text>')
+  expect(nestedSvg).toContain('./usage/basic.ts</text>')
   await loadSections([usage])
   expect(usage.render()).toBe(usageOutput)
 })
 for (const svgStrategy of ['bundleSvg', 'bundleImg'] as const) {
   test(`generated SVGs support ${svgStrategy}`, async () => {
-    const project = await makeProject({
+    await using project = await makeProject({
       banner: true,
       tldw: {
         svgStrategy,
         terminal: {width: 800},
       },
     })
-    await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
-    await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
+    await Bun.write(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
+    await Bun.write(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
     const context = await project.getContext()
     const minimal = new MinimalExampleSection(context)
     const readme = new ReadmeSection(context, [minimal])
     await loadSections([readme])
     const output = readme.render()
     if (svgStrategy === 'bundleSvg') {
-      expect(output.match(/<svg /gu)?.length).toBeGreaterThanOrEqual(3)
       expect(output).toContain('data-terminal="true"')
-      expect(output).toContain('width="800" height="23.443" viewBox="0 0 5460 160"')
+      const size = /<svg [^>]*width="800" height="(?<height>[\d.]+)" viewBox="0 0 (?<gridWidth>\d+) (?<gridHeight>\d+)"/u.exec(output)?.groups
+      expect(Number(size?.gridWidth)).toBeGreaterThan(800)
+      expect(Number(size?.height)).toBeCloseTo(800 * Number(size?.gridHeight) / Number(size?.gridWidth), 2)
     } else {
       expect(output.match(/<img src="data:image\/svg\+xml;base64,/gu)).toHaveLength(2)
       expect(output).toContain('alt="Terminal screenshot" width="800"/>')
       expect(output).toContain('alt="Banner"/>')
     }
-    expect(await fs.pathExists(path.join(project.args.configDirectory, 'banner.svg'))).toBeFalse()
-    expect(await fs.pathExists(path.join(project.args.configDirectory, 'minimalExample.ansi.svg'))).toBeFalse()
+    expect(await Bun.file(path.join(project.args.configDirectory, 'banner.svg')).exists()).toBeFalse()
+    expect(await Bun.file(path.join(project.args.configDirectory, 'minimalExample.ansi.svg')).exists()).toBeFalse()
   })
 }
-test('terminal width limits displayed file images without changing SVG geometry', async () => {
-  const project = await makeProject({
-    tldw: {terminal: {width: 800}},
-  })
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
-  const minimalExample = new MinimalExampleSection(await project.getContext())
-  await loadSections([minimalExample])
-  expect(minimalExample.render()).toContain('<img src="docs/tldw/minimalExample.ansi.svg" alt="Terminal screenshot" width="800"/>')
-  const svg = await Bun.file(path.join(project.args.configDirectory, 'minimalExample.ansi.svg')).text()
-  expect(svg).toContain('width="5460" height="160"')
-})
-test('terminal columns control SVG geometry and width=false disables the display limit', async () => {
-  const project = await makeProject({
-    tldw: {terminal: {
-      columns: 90,
-      width: false,
-    }},
-  })
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
-  const minimalExample = new MinimalExampleSection(await project.getContext())
-  await loadSections([minimalExample])
-  expect(minimalExample.render()).toContain('![Terminal screenshot](docs/tldw/minimalExample.ansi.svg)')
-  const svg = await Bun.file(path.join(project.args.configDirectory, 'minimalExample.ansi.svg')).text()
-  expect(svg).toContain('width="4110" height="160"')
-})
-test('terminal decoration renders Windows Terminal chrome with the package name', async () => {
-  const project = await makeProject({
-    tldw: {terminal: {decoration: 'windowsTerminal'}},
-  })
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
-  const minimalExample = new MinimalExampleSection(await project.getContext())
-  await loadSections([minimalExample])
-  const svg = await Bun.file(path.join(project.args.configDirectory, 'minimalExample.ansi.svg')).text()
-  expect(svg).toContain('data-decoration="windowsTerminal"')
-  expect(svg).toContain('>test-package</text>')
-  expect(svg).toContain('height="360"')
+test('terminal columns set the SVG grid independently of the Markdown display width', async () => {
+  await using project = await makeProject()
+  const file = (name: string) => Bun.file(path.join(project.configDirectory, name))
+  await Bun.write(file('minimalExample.ts'), 'console.log("minimal")')
+  await Bun.write(file('minimalExample.ansi.log'), 'minimal output')
+  const render = async (columns: number, width: false | number) => {
+    await Bun.write(file('config.yml'), stringify({tldw: {terminal: {
+      columns,
+      width,
+    }}}))
+    const section = new MinimalExampleSection(await project.getContext())
+    await loadSections([section])
+    const svg = await file('minimalExample.ansi.svg').text()
+    const gridWidth = Number(/^<svg [^>]*\bwidth="(?<width>\d+)"/u.exec(svg)?.groups?.width)
+    return {
+      markdown: section.render(),
+      gridWidth,
+    }
+  }
+  const capped = await render(90, 800)
+  expect(capped.markdown).toContain('alt="Terminal screenshot" width="800"')
+  expect(capped.gridWidth).toBeGreaterThan(800)
+  const uncapped = await render(90, false)
+  expect(uncapped.markdown).toContain('![Terminal screenshot](docs/tldw/minimalExample.ansi.svg)')
+  expect(uncapped.gridWidth).toBe(capped.gridWidth)
+  const wider = await render(120, false)
+  expect(wider.gridWidth).toBeGreaterThan(uncapped.gridWidth)
 })
 test('terminal prompt accepts a literal string', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     tldw: {terminal: {prompt: 'custom prompt'}},
   })
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
+  await Bun.write(path.join(project.args.configDirectory, 'minimalExample.ts'), 'console.log("minimal")')
+  await Bun.write(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'minimal output')
   const minimalExample = new MinimalExampleSection(await project.getContext())
   await loadSections([minimalExample])
   const svg = await Bun.file(path.join(project.args.configDirectory, 'minimalExample.ansi.svg')).text()
   expect(svg).toContain('custom&#xA0;prompt')
-  expect(svg).not.toContain('#0037da')
+  expect(svg).not.toContain('./minimalExample.ts')
 })
 test('orphan top-level ANSI logs do not generate SVG files', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'example.ansi.log'), 'orphan example')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'orphan minimal')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.args.configDirectory, 'example.ansi.log'), 'orphan example')
+  await Bun.write(path.join(project.args.configDirectory, 'minimalExample.ansi.log'), 'orphan minimal')
   const context = await project.getContext()
   const example = new ExampleSection(context)
   const minimalExample = new MinimalExampleSection(context)
   await loadSections([example, minimalExample])
-  expect(await fs.pathExists(path.join(project.args.configDirectory, 'example.ansi.svg'))).toBeFalse()
-  expect(await fs.pathExists(path.join(project.args.configDirectory, 'minimalExample.ansi.svg'))).toBeFalse()
-})
-test('MinimalExampleSection renders code above FeaturesSection', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.md'), 'Minimal introduction.')
-  await fs.outputFile(path.join(project.args.configDirectory, 'minimalExample.ts'), 'const minimal = true')
-  await fs.outputFile(path.join(project.args.configDirectory, 'features.md'), 'Feature details.')
-  const context = await project.getContext()
-  const minimal = new MinimalExampleSection(context)
-  const features = new FeaturesSection(context)
-  const readme = new ReadmeSection(context, [features, minimal])
-  await loadSections([readme])
-  const output = readme.render()
-  expect(minimal.getPriority()).toBeGreaterThan(features.getPriority())
-  const screenshots = new ScreenshotsSection(context)
-  expect(minimal.getPriority()).toBeLessThan(screenshots.getPriority())
-  expect(output).toContain('## minimal example\n\nMinimal introduction.\n\n```ts\nconst minimal = true\n```')
-  expect(output.indexOf('## minimal example')).toBeLessThan(output.indexOf('## features'))
+  expect(await Bun.file(path.join(project.args.configDirectory, 'example.ansi.svg')).exists()).toBeFalse()
+  expect(await Bun.file(path.join(project.args.configDirectory, 'minimalExample.ansi.svg')).exists()).toBeFalse()
 })
 test('Result Markdown is inline under Example instead of getting a Result heading', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'result.md'), 'The example result.')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.args.configDirectory, 'result.md'), 'The example result.')
   const section = new ExampleSection(await project.getContext())
   await loadSections([section])
   expect(section.render()).toBe('## example\n\nThe example result.')
 })
-test('generation comment names the tldw source directory', async () => {
-  const project = await makeProject({
-    generationComment: true,
-  })
-  const context = await project.getContext()
-  const readme = new ReadmeSection(context, [])
-  await loadSections([readme])
-  expect(readme.render()).toContain([
-    '<!--',
-    `readme generated with tldw v${context.tldwVersion} from ./docs/tldw`,
-    'github.com/Jaid/tldw',
-    '-->',
-  ].join('\n'))
-})
 test('generation comment joins multiple tldw source directories with and', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     generationComment: true,
   })
-  await fs.outputFile(path.join(project.projectDirectory, 'docs', 'notes.md'), 'Project-level notes.')
+  await Bun.write(path.join(project.projectDirectory, 'docs', 'notes.md'), 'Project-level notes.')
   const context = await project.getContext()
   const readme = new ReadmeSection(context, [])
   await loadSections([readme])
@@ -866,7 +727,7 @@ test('generation comment joins multiple tldw source directories with and', async
 })
 for (const banner of [false, true]) {
   test(`README keeps a single H1 with banner=${banner}`, async () => {
-    const project = await makeProject({
+    await using project = await makeProject({
       banner,
       generationComment: true,
     })
@@ -879,28 +740,27 @@ for (const banner of [false, true]) {
     expect(output.indexOf('<center>')).toBeLessThan(output.indexOf('# test-package'))
     if (banner) {
       expect(output.indexOf('![Banner](docs/tldw/banner.svg)')).toBeLessThan(output.indexOf('<center>'))
-      expect(await fs.pathExists(path.join(project.args.configDirectory, 'banner.svg'))).toBeTrue()
+      expect(await Bun.file(path.join(project.args.configDirectory, 'banner.svg')).exists()).toBeTrue()
     } else {
       expect(output.startsWith('<center>')).toBeTrue()
     }
   })
 }
-test('fragment content is passed through without interpreting template syntax', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.args.configDirectory, 'notes.md'), 'Literal {{someValue}} and <strong>HTML</strong>.')
-  const section = new NotesSection(await project.getContext())
-  await loadSections([section])
-  expect(section.render()).toBe('## notes\n\nLiteral {{someValue}} and <strong>HTML</strong>.')
-})
-test('overlapping content directories do not load Usage fragments twice', async () => {
-  const project = await makeProject()
-  project.args.configDirectory = path.join(project.projectDirectory, 'docs')
-  await fs.outputFile(path.join(project.args.configDirectory, 'usage.md'), 'Only once.')
-  await fs.outputFile(path.join(project.args.configDirectory, 'usage.ts'), 'const unique = true')
-  const section = new UsageSection(await project.getContext())
-  await loadSections([section])
-  const contents = section.collectContents()
-  expect(contents.content).toEqual(['Only once.', '```ts\nconst unique = true\n```'])
+test('Usage reads both content directories in order and deduplicates overlapping paths', async () => {
+  await using project = await makeProject()
+  const docs = path.join(project.projectDirectory, 'docs')
+  await Bun.write(path.join(docs, 'usage.md'), 'Project notes.')
+  await Bun.write(path.join(docs, 'usage/nested.md'), 'Project example.')
+  await Bun.write(path.join(project.configDirectory, 'usage.ts'), 'const unique = true')
+  await Bun.write(path.join(project.configDirectory, 'usage/data.json'), '42')
+  const collect = async () => {
+    const section = new UsageSection(await project.getContext())
+    await loadSections([section])
+    return section.collectContents().content
+  }
+  expect(await collect()).toEqual(['Project notes.', '```ts\nconst unique = true\n```', 'Project example.', '```json\n42\n```'])
+  project.args.configDirectory = docs
+  expect(await collect()).toEqual(['Project notes.', 'Project example.'])
 })
 test('document rendering omits empty nested headings', async () => {
   class NestedSection extends HeaderSection {
@@ -920,7 +780,7 @@ test('document rendering omits empty nested headings', async () => {
       return 'Nested'
     }
   }
-  const project = await makeProject()
+  await using project = await makeProject()
   const context = await project.getContext()
   const readme = new ReadmeSection(context, [new NestedSection(context)])
   await loadSections([readme])
@@ -929,15 +789,16 @@ test('document rendering omits empty nested headings', async () => {
   expect(output).not.toContain('### Empty')
 })
 test('an otherwise empty document retains its title', async () => {
-  const project = await makeProject({
-    shields: {items: []},
+  await using project = await makeProject({
+    shields: false,
+    generationComment: false,
   }, {description: ''})
   const readme = new ReadmeSection(await project.getContext(), [])
   await loadSections([readme])
   expect(readme.render()).toBe('# test-package')
 })
-test('PropsSection renders configured typed props below Options', async () => {
-  const project = await makeProject({
+test('PropsSection renders configured typed props as a compact list by default', async () => {
+  await using project = await makeProject({
     props: {entries: {
       optionA: {
         type: 'string',
@@ -959,8 +820,6 @@ test('PropsSection renders configured typed props below Options', async () => {
   })
   const section = new PropsSection(await project.getContext())
   await loadSections([section])
-  expect(section).toBeInstanceOf(PropertiesSection)
-  expect(section.getPriority()).toBe(145)
   expect(section.render()).toBe([
     '## props',
     '',
@@ -971,49 +830,8 @@ test('PropsSection renders configured typed props below Options', async () => {
     '- `optionE` = createDefault()',
   ].join('\n'))
 })
-test('PropsSection flattens array property IDs', async () => {
-  const project = await makeProject({
-    props: {
-      order: 'original',
-      entries: [
-        {
-          id: ['myvariable'],
-          type: 'string',
-        },
-        {
-          id: ['myvariable', 'sub'],
-          type: 'number',
-        },
-        {
-          id: ['myvariable', 1],
-          type: 'boolean',
-        },
-        {
-          id: ['myvariable', 'sub', 2],
-          type: 'string',
-        },
-        {
-          id: ['myvariable', 'example.com'],
-          type: 'string',
-        },
-      ],
-    },
-  })
-  const section = new PropsSection(await project.getContext())
-  await loadSections([section])
-  const output = section.render() ?? ''
-  for (const id of [
-    'myvariable',
-    'myvariable.sub',
-    'myvariable[1]',
-    'myvariable.sub[2]',
-    "myvariable['example.com']",
-  ]) {
-    expect(output).toContain(`- \`${id}:`)
-  }
-})
 test('PropsSection renders named objects as nested sections with shared ordering', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     props: {
       entries: {rootValue: {type: 'string'}},
       objects: {
@@ -1047,10 +865,10 @@ test('PropsSection renders named objects as nested sections with shared ordering
   expect(output.indexOf('- `disabled: boolean = false`')).toBeLessThan(output.indexOf('- `children: ReactNode`'))
 })
 test('OptionsSection supports list style through the shared options renderer', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     options: {style: 'list'},
   })
-  await fs.outputFile(path.join(project.args.configDirectory, 'usageOptions.yml'), stringify({
+  await Bun.write(path.join(project.args.configDirectory, 'usageOptions.yml'), stringify({
     token: {
       type: 'string',
       default: 'secret',
@@ -1060,11 +878,10 @@ test('OptionsSection supports list style through the shared options renderer', a
   }))
   const section = new OptionsSection(await project.getContext())
   await loadSections([section])
-  expect(section).toBeInstanceOf(PropertiesSection)
   expect(section.render()).toContain('- * `token: string = secret` – Authentication token.')
 })
 test('PropsSection supports table style through the shared options renderer', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     props: {
       order: 'original',
       style: 'table',

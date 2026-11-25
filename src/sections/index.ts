@@ -29,7 +29,6 @@ import {UrlQueryParametersSection} from './UrlQueryParametersSection.ts'
 import {UsageSection} from './UsageSection.ts'
 import {WarningSection} from './WarningSection.ts'
 
-// Registration order is independent of display priorities.
 export const sectionClasses = [
   AdvancedUsageSection,
   ApiSection,
@@ -59,7 +58,7 @@ export const sectionClasses = [
   WarningSection,
 ] as const
 
-export type SectionId = InstanceType<(typeof sectionClasses)[number]>['id']
+export type SectionId = InstanceType<typeof sectionClasses[number]>['id']
 
 export const createSections = (context: Context): Array<HeaderSection> => {
   const builtins = sectionClasses.map(SectionClass => new SectionClass(context))
@@ -114,5 +113,4 @@ export {TryInBrowserSection} from './TryInBrowserSection.ts'
 export {UrlQueryParametersSection} from './UrlQueryParametersSection.ts'
 export {UsageResultSection} from './UsageResultSection.ts'
 export {UsageSection} from './UsageSection.ts'
-
 export {WarningSection} from './WarningSection.ts'

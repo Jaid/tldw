@@ -5,6 +5,7 @@ import type {SectionContents} from './base/Section.ts'
 import fencen from 'fencen'
 import flattenString from 'flatten-string'
 
+import {getBrowserModuleUrl} from '../lib/helpers.ts'
 import {renderBuiltinShield} from '../lib/renderShield.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 
@@ -13,29 +14,14 @@ interface InstallationCommand {
   command: string
   header: string
 }
-const getGithubPackagesInstallFlag = (installation: InstallationType) => {
-  if (installation === 'development') {
-    return '--save-dev '
-  }
-  if (installation === 'global') {
-    return '--global '
-  }
-  return '--save '
-}
-const appendVersionToPackageSpec = (packageSpec: string, version: string, versionInInstallation: boolean) => {
-  if (!versionInInstallation) {
-    return packageSpec
-  }
-  return `${packageSpec}@^${version}`
-}
 const installationCommandFactories = {
   bun: {
     production: (packageSpec: string) => `bun add ${packageSpec}`,
-    development: (packageSpec: string) => `bun add --development ${packageSpec}`,
+    development: (packageSpec: string) => `bun add --dev ${packageSpec}`,
     global: (packageSpec: string) => `bun add --global ${packageSpec}`,
   },
   npm: {
-    production: (packageSpec: string) => `npm install --save ${packageSpec}`,
+    production: (packageSpec: string) => `npm install ${packageSpec}`,
     development: (packageSpec: string) => `npm install --save-dev ${packageSpec}`,
     global: (packageSpec: string) => `npm install --global ${packageSpec}`,
   },
@@ -47,7 +33,7 @@ const installationCommandFactories = {
   yarn: {
     production: (packageSpec: string) => `yarn add ${packageSpec}`,
     development: (packageSpec: string) => `yarn add --dev ${packageSpec}`,
-    global: (packageSpec: string) => `yarn global add ${packageSpec}`,
+    global: (packageSpec: string) => `yarn dlx ${packageSpec}`,
   },
   deno: {
     production: (packageSpec: string) => `deno add npm:${packageSpec}`,
@@ -70,7 +56,7 @@ export class InstallationSection extends HeaderSection {
     if (commands.length && !this.context.config.tldw.needsNodeRuntime) {
       generated.push(flattenString.paragraphs(
         flattenString.spaced(renderBuiltinShield('jsdelivr', this.context), renderBuiltinShield('unpkg', this.context)),
-        fencen.block(`<script src="https://cdn.jsdelivr.net/npm/${this.context.pkg.name}@${this.context.pkg.version}/index.js"></script>`, {language: 'html'}),
+        fencen.block(`<script type="module">\n  import * as pkg from ${JSON.stringify(getBrowserModuleUrl(this.context.pkg))}\n</script>`, {language: 'html'}),
       ))
     }
     return {
@@ -86,12 +72,12 @@ export class InstallationSection extends HeaderSection {
     if (!installation) {
       return commands
     }
-    const packageSpec = appendVersionToPackageSpec(context.pkg.name, context.pkg.version, installation.version)
-    const githubPackagesBonusText = '(if [configured properly](https://help.github.com/en/github/managing-packages-with-github-packages/configuring-npm-for-use-with-github-packages))'
+    const packageSpec = (name: string) => (installation.version ? `${name}@^${context.pkg.version}` : name)
     for (const packageManager of installation.packageManagers) {
       commands.push({
         header: packageManager,
-        command: installationCommandFactories[packageManager][installation.type](packageSpec),
+        command: installationCommandFactories[packageManager][installation.type](packageSpec(context.pkg.name)),
+        bonusText: packageManager === 'yarn' && installation.type === 'global' ? 'Run on demand with Yarn:' : undefined,
       })
     }
     if (installation.githubPackage) {
@@ -101,8 +87,8 @@ export class InstallationSection extends HeaderSection {
       }
       commands.push({
         header: 'githubPackages',
-        bonusText: githubPackagesBonusText,
-        command: `npm install ${getGithubPackagesInstallFlag(installation.type)}${appendVersionToPackageSpec(`@${slug}`, context.pkg.version, installation.version)}`,
+        bonusText: '(if [configured properly](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry))',
+        command: installationCommandFactories.npm[installation.type](packageSpec(`@${slug}`)),
       })
     }
     return commands

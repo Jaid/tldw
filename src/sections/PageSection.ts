@@ -1,6 +1,6 @@
 import type {SectionContents} from './base/Section.ts'
 
-import {escapeXml, getLinkHost, toArray} from '../lib/helpers.ts'
+import {getLinkHost} from '../lib/helpers.ts'
 import {Section} from './base/Section.ts'
 
 export class PageSection extends Section {
@@ -12,9 +12,10 @@ export class PageSection extends Section {
     if (config === false) {
       return {}
     }
-    const links = toArray(config.url).map(url => {
+    const urls = typeof config.url === 'string' ? [config.url] : config.url
+    const links = urls.map(url => {
       const label = getLinkHost(url) ?? url
-      return `<a href="${escapeXml(url)}">${escapeXml(label)}</a>`
+      return `<a href="${Bun.escapeHTML(url)}">${Bun.escapeHTML(label)}</a>`
     })
     return {content: [`<center>${links.join(' | ')}</center>`]}
   }

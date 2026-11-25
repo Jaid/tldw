@@ -4,7 +4,7 @@ import type {SectionContents, SectionLoadResult} from './base/Section.ts'
 import fencen from 'fencen'
 import * as path from 'forward-slash-path'
 
-import {readOptionalCodeFragmentWithMetadata} from '../lib/helpers.ts'
+import {readCodeFragment} from '../lib/helpers.ts'
 import {Section} from './base/Section.ts'
 
 export class UsageResultSection extends Section {
@@ -22,7 +22,7 @@ export class UsageResultSection extends Section {
   }
 
   override async load(): Promise<SectionLoadResult> {
-    this.#result = await readOptionalCodeFragmentWithMetadata(path.join(this.context.args.configDirectory, 'result'))
+    this.#result = await readCodeFragment(path.join(this.context.args.configDirectory, 'result'))
     return this.#result !== null
   }
 }

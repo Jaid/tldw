@@ -1,9 +1,9 @@
 import type {SectionContents, SectionLoadResult} from './base/Section.ts'
 
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 import {globby} from 'globby'
 
+import {getMarkdownFileSource} from '../lib/helpers.ts'
 import markdownElements from '../lib/markdownElements.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 
@@ -15,9 +15,6 @@ interface Screenshot {
 }
 const getAltText = (file: string) => {
   return path.basename(file, path.extname(file)).replaceAll(/[-_]+/gu, ' ')
-}
-const getMarkdownSource = (projectDirectory: string, file: string) => {
-  return path.relative(projectDirectory, file).split('/').map(part => encodeURIComponent(part)).join('/')
 }
 
 export class ScreenshotsSection extends HeaderSection {
@@ -45,16 +42,12 @@ export class ScreenshotsSection extends HeaderSection {
       this.loadScreenshots(),
     ])
     this.#screenshots = screenshots
-    return true
   }
 
   private async loadScreenshots(): Promise<Array<Screenshot>> {
     const screenshots: Array<Screenshot> = []
     for (const contentDirectory of this.getContentDirectories()) {
       const screenshotDirectory = path.join(contentDirectory, 'screenshots')
-      if (!await fs.pathExists(screenshotDirectory)) {
-        continue
-      }
       const files = await globby(`**/*.{${supportedScreenshotExtensions.join(',')}}`, {
         absolute: true,
         caseSensitiveMatch: false,
@@ -67,7 +60,7 @@ export class ScreenshotsSection extends HeaderSection {
       ))) {
         screenshots.push({
           alt: getAltText(file),
-          source: getMarkdownSource(this.context.projectDirectory, file),
+          source: getMarkdownFileSource(this.context.projectDirectory, file),
         })
       }
     }

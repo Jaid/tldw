@@ -10,5 +10,7 @@ inputs:
     required: false
     default: action-default
 runs:
-  using: node20
-  main: dist/index.js
+  using: composite
+  steps:
+  - shell: bash
+    run: echo "large fixture"

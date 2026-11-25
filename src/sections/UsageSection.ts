@@ -3,13 +3,11 @@ import type {SectionContents, SectionLoadResult} from './base/Section.ts'
 
 import fencen from 'fencen'
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 import {globby} from 'globby'
 
 import collator from '../lib/collator.ts'
 import {readOptionalTerminalScreenshot, readOptionalText, supportedCodeExtensions} from '../lib/helpers.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
-import {sortSectionsByPriority} from './base/Section.ts'
 import {UsageResultSection} from './UsageResultSection.ts'
 
 interface UsageFile {
@@ -33,28 +31,26 @@ const readUsageFile = async (context: Context, file: string): Promise<UsageFile 
 }
 
 export class UsageSection extends HeaderSection {
-  readonly #result = new UsageResultSection(this.context)
-  override readonly children = [this.#result]
+  override readonly children = [new UsageResultSection(this.context)]
   readonly id = 'usage'
   #files: Array<UsageFile> = []
 
   override collectContents(): SectionContents {
     const contents = super.collectContents()
-    const inlineContents = sortSectionsByPriority(this.children.filter(section => section.active)).flatMap(section => section.collectContents().content ?? [])
     return {
       ...contents,
       content: [
         ...contents.content ?? [],
         ...this.#files.flatMap(file => {
           if (file.extension === 'md') {
-            return [file.content]
+            return file.content
           }
           return [
             fencen.block(file.content, {language: file.extension || undefined}),
             ...file.screenshot ? [file.screenshot] : [],
           ]
         }),
-        ...inlineContents,
+        ...this.collectInlineChildren(),
       ],
     }
   }
@@ -66,7 +62,6 @@ export class UsageSection extends HeaderSection {
   override async load(): Promise<SectionLoadResult> {
     const [, files] = await Promise.all([super.load?.(), this.readFiles()])
     this.#files = files
-    return true
   }
 
   private async readFiles(): Promise<Array<UsageFile>> {
@@ -76,9 +71,6 @@ export class UsageSection extends HeaderSection {
     })
     const nestedFiles = await Promise.all(directories.map(async directory => {
       const usageDirectory = path.join(directory, 'usage')
-      if (!await fs.pathExists(usageDirectory)) {
-        return []
-      }
       const files = await globby('*.*', {
         absolute: true,
         caseSensitiveMatch: true,

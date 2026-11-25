@@ -1,51 +1,37 @@
 import type {CliArgs, WriteReadmeResult} from './lib/types.ts'
 
-import chalk from 'chalk'
 import {filesize} from 'filesize'
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 
 import generateReadme from './generateReadme.ts'
 import {createReadmeContext} from './lib/createReadmeContext.ts'
 import {applyMaxBlankLines} from './lib/markdownLines.ts'
 
-export const writeReadme = async (args: CliArgs): Promise<WriteReadmeResult> => {
-  const context = await createReadmeContext(args)
+export const writeReadme = async (args: Partial<CliArgs> = {}, cwd = process.cwd()): Promise<WriteReadmeResult> => {
+  const context = await createReadmeContext(args, cwd)
+  const {outputFile} = context.args
   const readmeText = applyMaxBlankLines(await generateReadme(context), context.config.tldw.maxBlankLines)
-  const previousReadme = await fs.pathExists(args.outputFile) ? await Bun.file(args.outputFile).text() : null
-  const bytes = Buffer.byteLength(readmeText)
-  if (previousReadme === readmeText) {
-    return {
-      status: 'unchanged',
-      outputFile: args.outputFile,
-      readmeText,
-      bytes,
-    }
+  const file = Bun.file(outputFile)
+  const previous = await file.exists() ? await file.text() : null
+  const status = previous === null ? 'created' : (previous === readmeText ? 'unchanged' : 'overwritten')
+  if (status !== 'unchanged') {
+    await Bun.write(file, readmeText)
   }
-  await fs.outputFile(args.outputFile, readmeText)
   return {
-    status: previousReadme === null ? 'created' : 'overwritten',
-    outputFile: args.outputFile,
+    status,
+    outputFile,
     readmeText,
-    bytes,
+    bytes: Buffer.byteLength(readmeText),
   }
 }
 
-export const logWriteReadmeResult = (result: WriteReadmeResult, cwd = process.cwd()) => {
-  if (result.status === 'skipped') {
-    if (result.reason) {
-      console.warn(result.reason)
-    }
-    return
+export const logWriteReadmeResult = (result: WriteReadmeResult, cwd = process.cwd(), log: (message: string) => void = console.log) => {
+  const verbs = {
+    created: 'Created',
+    overwritten: 'Overwrote',
+    unchanged: 'Left unchanged',
   }
-  const fileName = path.relative(cwd, result.outputFile) || path.basename(result.outputFile)
-  let verb = 'Left unchanged'
-  if (result.status === 'created') {
-    verb = 'Created'
-  } else if (result.status === 'overwritten') {
-    verb = 'Overwrote'
-  }
-  console.log(`${chalk.green(verb)} ${chalk.yellow(fileName)} ${chalk.green('with')} ${chalk.yellow(filesize(result.bytes ?? 0))}`)
+  log(`${verbs[result.status]} ${path.relative(cwd, result.outputFile)} with ${filesize(result.bytes)}`)
 }
 
 export {configSchema} from './config.schema.ts'
@@ -56,7 +42,7 @@ export type {DefaultValue} from './lib/defaultValue.ts'
 export type {PackageManager} from './lib/packageManagers.ts'
 export {formatPropertyId, propertyIdSchema} from './lib/propertyId.ts'
 export type {PropertyId} from './lib/propertyId.ts'
-export type {Arrayable, BannerConfig, BannerDefinition, CliArgs, Config, ConfiguredShield, Context, CustomShieldDefinition, PackageData, ShieldsConfig, WriteReadmeResult} from './lib/types.ts'
+export type {BannerConfig, BannerDefinition, CliArgs, Config, ConfiguredShield, Context, CustomShieldDefinition, PackageData, ShieldsConfig, WriteReadmeResult} from './lib/types.ts'
 export * from './sections/index.ts'
 
 export {ReadmeSection} from './sections/ReadmeSection.ts'

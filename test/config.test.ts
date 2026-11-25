@@ -341,7 +341,7 @@ test('custom files replace matching built-in headings without duplicating genera
   await using project = await makeProject({sections: {development: './building.md'}})
   await Bun.write(path.join(project.configDirectory, 'building.md'), '# building\n\nCustom development instructions.')
   const result = await writeReadme(project.args)
-  expect(result.readmeText?.match(/^## development$/gmu)).toHaveLength(1)
+  expect(result.readmeText.match(/^## development$/gmu)).toHaveLength(1)
   expect(result.readmeText).toContain('### building\n\nCustom development instructions.')
   expect(result.readmeText).not.toContain('git clone')
 })

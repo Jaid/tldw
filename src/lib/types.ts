@@ -1,12 +1,11 @@
-import type {bannerDefinitionSchema, Config, customShieldSchema, ResolvedConfig, shieldsListSchema} from '../config.schema.ts'
+import type {bannerDefinitionSchema, Config, configuredShieldSchema, customShieldSchema, ResolvedConfig, shieldsListSchema} from '../config.schema.ts'
 import type {FlexibleListItem} from './markdownElements.ts'
 import type zod from 'zod'
 
 export type {Config, InstallationType, ResolvedConfig, SvgStrategy} from '../config.schema.ts'
-export type Arrayable<Type> = Array<Type> | Type
 export type BannerDefinition = zod.input<typeof bannerDefinitionSchema>
 export type BannerConfig = Config['banner']
-export type ConfiguredShield = CustomShieldDefinition | string
+export type ConfiguredShield = zod.input<typeof configuredShieldSchema>
 export type CustomShieldDefinition = zod.input<typeof customShieldSchema>
 export type ShieldsConfig = zod.input<typeof shieldsListSchema>
 
@@ -31,14 +30,13 @@ export interface PackageData {
   domain?: string
   features?: Array<FlexibleListItem>
   funding?: PackageFunding
-  license?: unknown
+  license?: string
   name: string
   repository?: PackageRepositoryObject | string
   scripts?: Record<string, string>
   title?: string
   type?: string
   version: string
-  webpackConfigJaid?: string
 }
 
 export interface CliArgs {
@@ -52,7 +50,6 @@ export interface Context {
   args: CliArgs
   config: ResolvedConfig
   fundingLink: string | null
-  isBunProject: boolean
   licenseUrl: string | null
   pkg: PackageData
   projectDirectory: string
@@ -62,12 +59,9 @@ export interface Context {
   tldwVersion: string
 }
 
-export type WriteReadmeStatus = 'created' | 'overwritten' | 'skipped' | 'unchanged'
-
 export interface WriteReadmeResult {
-  bytes?: number
+  bytes: number
   outputFile: string
-  readmeText?: string
-  reason?: string
-  status: WriteReadmeStatus
+  readmeText: string
+  status: 'created' | 'overwritten' | 'unchanged'
 }

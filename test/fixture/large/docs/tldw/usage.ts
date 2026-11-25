@@ -1,4 +1,4 @@
-const typeScriptUsage = {
+export const typeScriptUsage = {
   language: 'ts',
   enabled: true,
 }

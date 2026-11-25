@@ -55,7 +55,7 @@ export const renderBuiltinShield = (type: string, context: ShieldRenderContext) 
       rightText: context.pkg.name,
       logo: 'npm',
       color: 'C23039',
-      link: `https:/npmx.dev/package/${context.pkg.name}`,
+      link: `https://npmx.dev/package/${context.pkg.name}`,
     })
   }
   if (type === 'pnpm') {

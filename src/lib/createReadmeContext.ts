@@ -1,32 +1,26 @@
 import type {CliArgs, Context} from './types.ts'
 
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
+
+import metadata from '#root/package.json' with {type: 'json'}
 
 import {getFundingLink, getRepositoryUrl, parseGitHubSlug} from './helpers.ts'
 import readConfig from './readConfig.ts'
-import {readOwnPackageMetadata} from './readOwnPackageMetadata.ts'
 import readPkg from './readPkg.ts'
 
-const bunProjectFiles = ['bun.lock', 'bun.toml', 'bunfig.toml'] as const
-
-export const createReadmeContext = async (inputArgs: CliArgs): Promise<Context> => {
+export const createReadmeContext = async (input: Partial<CliArgs> = {}, cwd = process.cwd()): Promise<Context> => {
+  const packageFile = path.resolve(cwd, input.packageFile ?? 'package.json')
+  const projectDirectory = path.dirname(packageFile)
   const args: CliArgs = {
-    configDirectory: path.resolve(inputArgs.configDirectory),
-    licenseFile: path.resolve(inputArgs.licenseFile),
-    outputFile: path.resolve(inputArgs.outputFile),
-    packageFile: path.resolve(inputArgs.packageFile),
+    configDirectory: path.resolve(cwd, input.configDirectory ?? path.join(projectDirectory, 'docs/tldw')),
+    licenseFile: path.resolve(cwd, input.licenseFile ?? path.join(projectDirectory, 'license.txt')),
+    outputFile: path.resolve(cwd, input.outputFile ?? 'readme.md'),
+    packageFile,
   }
-  if (!await fs.pathExists(args.packageFile)) {
-    throw new Error(`No package.json found at ${args.packageFile}.`)
-  }
-  const projectDirectory = path.dirname(args.packageFile)
-  const [pkg, config, metadata, licenseExists, bunFiles] = await Promise.all([
-    readPkg(args.packageFile),
+  const [pkg, config, licenseExists] = await Promise.all([
+    readPkg(packageFile),
     readConfig(args.configDirectory, projectDirectory),
-    readOwnPackageMetadata(),
-    fs.pathExists(args.licenseFile),
-    Promise.all(bunProjectFiles.map(file => fs.pathExists(path.join(projectDirectory, file)))),
+    Bun.file(args.licenseFile).exists(),
   ])
   const repositoryUrl = getRepositoryUrl(pkg.repository)
   const slug = repositoryUrl ? parseGitHubSlug(repositoryUrl) : null
@@ -37,7 +31,6 @@ export const createReadmeContext = async (inputArgs: CliArgs): Promise<Context> 
     args,
     config,
     fundingLink: getFundingLink(pkg.funding),
-    isBunProject: bunFiles.some(Boolean),
     licenseUrl,
     pkg,
     projectDirectory,

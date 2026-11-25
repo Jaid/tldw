@@ -2,7 +2,6 @@ import type {SectionContents, SectionLoadResult} from './base/Section.ts'
 
 import flattenString from 'flatten-string'
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 import {globby} from 'globby'
 
 import markdownElements from '#src/lib/markdownElements.ts'
@@ -19,7 +18,6 @@ const directSourcePatterns = [
   ...supportedCodeExtensions.flatMap(extension => [
     `example.${extension}`,
     `minimalExample.${extension}`,
-    `result.${extension}`,
     `result*.${extension}`,
     `usage.${extension}`,
   ]),
@@ -56,15 +54,11 @@ export class GenerationCommentSection extends Section {
       return false
     }
     this.#sourceDirectories = await this.findSourceDirectories()
-    return true
   }
 
   private async findSourceDirectories() {
     const directories: Array<string> = []
     for (const directory of this.getContentDirectories()) {
-      if (!await fs.pathExists(directory)) {
-        continue
-      }
       const files = await globby([...directSourcePatterns, ...nestedSourcePatterns], {
         caseSensitiveMatch: true,
         cwd: directory,
@@ -76,7 +70,7 @@ export class GenerationCommentSection extends Section {
     }
     for (const file of Object.values(this.context.config.sections)) {
       const absoluteFile = path.resolve(this.context.args.configDirectory, file)
-      if (!await fs.pathExists(absoluteFile)) {
+      if (!await Bun.file(absoluteFile).exists()) {
         continue
       }
       const contentDirectory = this.getContentDirectories().findLast(directory => {
