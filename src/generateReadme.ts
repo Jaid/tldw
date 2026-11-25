@@ -6,5 +6,5 @@ import {ReadmeSection} from './sections/ReadmeSection.ts'
 export default async (context: Context) => {
   const readme = new ReadmeSection(context)
   await loadSections([readme])
-  return readme.active ? readme.render() : ''
+  return readme.render()
 }

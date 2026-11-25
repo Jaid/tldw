@@ -1,11 +1,12 @@
 import type {ResolvedConfig} from '../config.schema.ts'
 
+import {existsSync} from 'node:fs'
+
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 import {createJiti} from 'jiti'
 import zod from 'zod'
 
-import configSchema, {sectionSchemas} from '../config.schema.ts'
+import configSchema from '../config.schema.ts'
 import {readOptionalYaml} from './helpers.ts'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
@@ -15,11 +16,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
   const prototype: unknown = Object.getPrototypeOf(value)
   return prototype === Object.prototype || prototype === null
 }
-const knownConfigKeys = new Set([...Object.keys(sectionSchemas), 'sections', 'tldw'])
-const explicitlyConfiguredSections = new WeakMap<ResolvedConfig, ReadonlySet<string>>
-export const isSectionExplicitlyConfigured = (config: ResolvedConfig, id: string) => {
-  return explicitlyConfiguredSections.get(config)?.has(id) ?? false
-}
 const canonicalizeFileSections = (input: unknown): unknown => {
   if (!isRecord(input)) {
     return input
@@ -27,7 +23,7 @@ const canonicalizeFileSections = (input: unknown): unknown => {
   const config = {...input}
   const sections = isRecord(config.sections) ? {...config.sections} : {}
   for (const [key, value] of Object.entries(config)) {
-    if (knownConfigKeys.has(key)) {
+    if (Object.hasOwn(configSchema.shape, key)) {
       continue
     }
     sections[key] = value
@@ -38,7 +34,6 @@ const canonicalizeFileSections = (input: unknown): unknown => {
     sections,
   }
 }
-/** Objects merge recursively; arrays, booleans and other values are replaced by the override. */
 const mergeConfig = (base: unknown, override: unknown): unknown => {
   if (override === undefined) {
     return base
@@ -67,9 +62,10 @@ const readYamlConfig = async (file: string): Promise<unknown> => {
   }
 }
 const readTypeScriptConfig = async (file: string): Promise<unknown> => {
-  if (!await fs.pathExists(file)) {
+  if (!existsSync(file)) {
     return {}
   }
+  // Repeated generations must also pick up edits to modules imported by config.ts.
   const jiti = createJiti(import.meta.url, {
     fsCache: false,
     moduleCache: false,
@@ -90,22 +86,19 @@ const readTypeScriptConfig = async (file: string): Promise<unknown> => {
 export default async (configDirectory: string, projectDirectory: string): Promise<ResolvedConfig> => {
   const yamlFile = path.join(configDirectory, 'config.yml')
   const typescriptFile = path.join(configDirectory, 'config.ts')
-  const [yamlConfig, typescriptConfig, hasGithubActions] = await Promise.all([
+  const [yamlConfig, typescriptConfig] = await Promise.all([
     readYamlConfig(yamlFile),
     readTypeScriptConfig(typescriptFile),
-    fs.pathExists(path.join(projectDirectory, '.github', 'workflows')),
   ])
-  // Validate sources without merging their defaults into each other, then canonicalize top-level file sections before source precedence is applied.
-  validateConfig(yamlConfig ?? {}, yamlFile)
+  // Validate each source on its own so an override cannot hide a typo. Merge the raw values so schema defaults never override explicit settings.
+  validateConfig(yamlConfig, yamlFile)
   validateConfig(typescriptConfig, typescriptFile)
-  const canonicalYamlConfig = canonicalizeFileSections(yamlConfig ?? {})
+  const canonicalYamlConfig = canonicalizeFileSections(yamlConfig)
   const canonicalTypeScriptConfig = canonicalizeFileSections(typescriptConfig)
   const mergedConfig = mergeConfig(canonicalYamlConfig, canonicalTypeScriptConfig)
   const config = validateConfig(mergedConfig, `${yamlFile} and ${typescriptFile}`)
-  const mergedConfigRecord = isRecord(mergedConfig) ? mergedConfig : {}
-  explicitlyConfiguredSections.set(config, new Set(Object.keys(sectionSchemas).filter(id => Object.hasOwn(mergedConfigRecord, id))))
   if (config.shields !== false) {
-    config.shields.githubActions ??= hasGithubActions
+    config.shields.githubActions ??= existsSync(path.join(projectDirectory, '.github/workflows'))
   }
   return config
 }

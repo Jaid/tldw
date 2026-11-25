@@ -1,5 +1,5 @@
 import type {Context} from '../lib/types.ts'
-import type {Section, SectionContents, SectionLoadResult} from './base/Section.ts'
+import type {Section, SectionContents} from './base/Section.ts'
 
 import flattenString from 'flatten-string'
 import MarkdownMap from 'markdown-map'
@@ -56,12 +56,12 @@ export class ReadmeSection extends HeaderSection {
     }
   }
 
-  override getTitle() {
-    return this.context.title
+  override getMarkdownFiles(): Array<string> {
+    return []
   }
 
-  override async load(): Promise<SectionLoadResult> {
-    return true
+  override getTitle() {
+    return this.context.title
   }
 
   override render(): string {

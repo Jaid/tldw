@@ -42,6 +42,5 @@ export class LicenseSection extends HeaderSection {
       readOptionalText(this.context.args.licenseFile),
     ])
     this.#license = license
-    return true
   }
 }

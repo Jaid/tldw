@@ -39,6 +39,5 @@ export class EnvironmentVariablesSection extends HeaderSection {
       readOptionalYaml<Record<string, string>>(path.join(this.context.args.configDirectory, 'envVars.yml')),
     ])
     this.#variables = variables
-    return true
   }
 }

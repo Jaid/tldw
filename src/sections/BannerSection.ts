@@ -37,6 +37,5 @@ export class BannerSection extends Section {
       alt: 'Banner',
       file: path.join(this.context.args.configDirectory, 'banner.svg'),
     })
-    return true
   }
 }

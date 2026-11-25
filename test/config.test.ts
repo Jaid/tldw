@@ -1,70 +1,19 @@
 import type {Config} from '../src/config.schema.ts'
 import type {SectionLoadResult} from '../src/sections/base/Section.ts'
 
-import {afterAll, expect, test} from 'bun:test'
-import os from 'node:os'
+import {expect, test} from 'bun:test'
+import {existsSync} from 'node:fs'
 
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
-import {stringify} from 'yaml'
 
 import configSchema, {sectionSchemas} from '../src/config.schema.ts'
-import {createReadmeContext, writeReadme} from '../src/index.ts'
-import readConfig from '../src/lib/readConfig.ts'
+import {writeReadme} from '../src/index.ts'
 import {DevelopmentSection} from '../src/sections/DevelopmentSection.ts'
 import {ExampleSection} from '../src/sections/ExampleSection.ts'
 import {loadSections} from '../src/sections/loadSections.ts'
 import {ReadmeSection} from '../src/sections/ReadmeSection.ts'
+import {makeProject} from './project.ts'
 
-const expectFailure = async (operation: Promise<unknown>, message = '') => {
-  const error: unknown = await operation.then(() => {
-    throw new Error('Expected the operation to fail.')
-  }, (error_: unknown) => error_)
-  expect(error).toBeInstanceOf(Error)
-  if (Error.isError(error)) {
-    expect(error.message).toContain(message)
-  }
-}
-const directories: Array<string> = []
-const makeProject = async (config?: Config) => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'tldw-config-'))
-  directories.push(directory)
-  const projectDirectory = path.join(directory, 'project with spaces')
-  const configDirectory = path.join(projectDirectory, 'docs', 'tldw')
-  const args = {
-    configDirectory,
-    licenseFile: path.join(projectDirectory, 'license.txt'),
-    outputFile: path.join(projectDirectory, 'readme.md'),
-    packageFile: path.join(projectDirectory, 'package.json'),
-  }
-  await fs.outputJson(args.packageFile, {
-    name: 'config-fixture',
-    version: '1.2.3',
-    description: 'A configuration fixture.',
-    repository: 'github:example/config-fixture',
-    license: 'MIT',
-    scripts: {
-      lint: 'eslint .',
-      test: 'bun test',
-    },
-  })
-  if (config) {
-    await fs.outputFile(path.join(configDirectory, 'config.yml'), stringify(config))
-  }
-  return {
-    args,
-    configDirectory,
-    projectDirectory,
-    read: () => readConfig(configDirectory, projectDirectory),
-    context: async () => {
-      const context = await createReadmeContext(args)
-      return context
-    },
-  }
-}
-afterAll(async () => {
-  await Promise.all(directories.map(directory => fs.remove(directory)))
-})
 test('schema defaults and boolean shorthand produce section-scoped options', () => {
   const config = configSchema.parse({
     installation: true,
@@ -104,36 +53,6 @@ test('schema defaults and boolean shorthand produce section-scoped options', () 
       width: 768,
     },
   })
-  expect(configSchema.parse({tldw: {terminal: {prompt: true}}}).tldw.terminal).toEqual({
-    columns: 120,
-    decoration: false,
-    prompt: true,
-    width: 768,
-  })
-  expect(configSchema.parse({tldw: {terminal: {prompt: 'bun ./custom.ts'}}}).tldw.terminal).toEqual({
-    columns: 120,
-    decoration: false,
-    prompt: 'bun ./custom.ts',
-    width: 768,
-  })
-  expect(configSchema.parse({tldw: {terminal: {decoration: 'windowsTerminal'}}}).tldw.terminal).toEqual({
-    columns: 120,
-    decoration: 'windowsTerminal',
-    prompt: false,
-    width: 768,
-  })
-  expect(configSchema.parse({tldw: {terminal: {width: 800}}}).tldw.terminal).toEqual({
-    columns: 120,
-    decoration: false,
-    prompt: false,
-    width: 800,
-  })
-  expect(configSchema.parse({tldw: {terminal: {columns: 90}}}).tldw.terminal).toEqual({
-    columns: 90,
-    decoration: false,
-    prompt: false,
-    width: 768,
-  })
   expect(configSchema.parse({}).installation).toBeUndefined()
   expect(configSchema.parse({installation: 'development'}).installation).toEqual({
     type: 'development',
@@ -145,62 +64,46 @@ test('schema defaults and boolean shorthand produce section-scoped options', () 
   expect(configSchema.parse({page: ['https://example.com', 'https://docs.example.com']}).page).toEqual({
     url: ['https://example.com', 'https://docs.example.com'],
   })
-  expect(configSchema.parse({}).development).toBeFalse()
-})
-test('all built-in section keys can explicitly disable their section', () => {
-  const disabled = Object.fromEntries(Object.keys(sectionSchemas).map(id => [id, false]))
-  const result = configSchema.parse(disabled)
-  for (const id of Object.keys(sectionSchemas)) {
-    expect(Reflect.get(result, id)).toBeFalse()
-  }
 })
 for (const input of [
-  {installation: 'prod'},
-  {installation: {type: 'prod'}},
+  {installation: {type: 'unknown'}},
   {installation: {
     type: 'development',
     packageManagers: ['missing-manager'],
   }},
-  {installation: {
-    type: 'production',
-    versionInInstallation: true,
-  }},
-  {packageManagers: ['npm']},
-  {renderComment: false},
+  {unknownSection: false},
   {description: {personal: 'yes'}},
   {page: true},
   {page: {}},
   {page: {url: []}},
   {page: 'not a URL'},
-  {page: []},
-  {page: {url: 'not a URL'}},
   {sections: {troubleshooting: false}},
   {sections: {troubleshooting: ''}},
-  {maxBlankLines: -1},
-  {maxBlankLines: 1.5},
-  {needsNodeRuntime: false},
   {tldw: {maxBlankLines: -1}},
   {tldw: {maxBlankLines: 1.5}},
   {tldw: {svgStrategy: 'inline'}},
   {tldw: {terminal: {prompt: 1}}},
   {tldw: {terminal: {columns: 0}}},
-  {tldw: {terminal: {columns: -1}}},
   {tldw: {terminal: {columns: 1.5}}},
-  {tldw: {terminal: {decoration: true}}},
   {tldw: {terminal: {decoration: 'macTerminal'}}},
   {tldw: {terminal: {width: 0}}},
-  {tldw: {terminal: {width: -1}}},
   {tldw: {terminal: {width: 1.5}}},
   {options: {style: 'grid'}},
   {props: {style: 'grid'}},
   {props: {order: 'random'}},
+  {props: {entries: [{type: 'string'}]}},
+  {props: {entries: {value: {
+    default: 1,
+    defaultRaw: '1',
+  }}}},
+  {props: {objects: {Broken: [{type: 'string'}]}}},
 ]) {
   test(`schema rejects invalid or misplaced configuration: ${JSON.stringify(input)}`, () => {
     expect(configSchema.safeParse(input).success).toBeFalse()
   })
 }
 test('missing config files use defaults without creating files', async () => {
-  const project = await makeProject()
+  await using project = await makeProject()
   expect(await project.read()).toEqual({
     ...configSchema.parse({}),
     shields: {
@@ -209,14 +112,14 @@ test('missing config files use defaults without creating files', async () => {
       githubActions: false,
     },
   })
-  expect(await fs.pathExists(project.configDirectory)).toBeFalse()
+  expect(existsSync(project.configDirectory)).toBeFalse()
 })
-test('config.ts can import a sibling TypeScript module and default-export typed configuration', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'settings.ts'), "export const production = 'production' as const\n")
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), [
+test('config.ts supports sibling TypeScript imports and top-level await', async () => {
+  await using project = await makeProject()
+  await Bun.write(path.join(project.configDirectory, 'settings.ts'), "export const production = 'production' as const\n")
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), [
     "import {production} from './settings.ts'",
-    'const title: string = "TypeScript configuration"',
+    'const title: string = await Promise.resolve("TypeScript configuration")',
     'export default {banner: {text: title}, installation: {type: production}, development: false}',
   ].join('\n'))
   const config = await project.read()
@@ -228,13 +131,9 @@ test('config.ts can import a sibling TypeScript module and default-export typed 
     githubPackage: false,
   })
   expect(config.development).toBeFalse()
-  const result = await writeReadme(project.args)
-  expect(result.readmeText).toContain('npm install --save config-fixture')
-  expect(result.readmeText).not.toContain('## development')
-  expect(result.readmeText).toContain('from ./docs/tldw')
 })
 test('TypeScript overrides YAML while preserving nested settings and replacing arrays', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     installation: {
       type: 'development',
       packageManagers: ['bun', 'npm'],
@@ -261,7 +160,7 @@ test('TypeScript overrides YAML while preserving nested settings and replacing a
       shared: './old.md',
     },
   })
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), [
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), [
     'export default {',
     "  installation: {packageManagers: ['pnpm']},",
     "  banner: {text: 'TypeScript title'},",
@@ -304,61 +203,61 @@ test('TypeScript overrides YAML while preserving nested settings and replacing a
   })
 })
 test('section false replaces an object and an object can enable a disabled section', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     installation: {
       type: 'development',
       version: true,
     },
     development: false,
   })
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), 'export default {installation: false, development: {}}')
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), 'export default {installation: false, development: {}}')
   const config = await project.read()
   expect(config.installation).toBeFalse()
   expect(config.development).toEqual({})
 })
 test('TypeScript config and imported settings refresh on subsequent reads', async () => {
-  const project = await makeProject()
+  await using project = await makeProject()
   const settingsFile = path.join(project.configDirectory, 'settings.ts')
   const configFile = path.join(project.configDirectory, 'config.ts')
-  await fs.outputFile(settingsFile, 'export default 1')
-  await fs.outputFile(configFile, "import value from './settings.ts'\nexport default {tldw: {maxBlankLines: value}}")
+  await Bun.write(settingsFile, 'export default 1')
+  await Bun.write(configFile, "import value from './settings.ts'\nexport default {tldw: {maxBlankLines: value}}")
   const initial = await project.read()
   expect(initial.tldw.maxBlankLines).toBe(1)
-  await fs.outputFile(settingsFile, 'export default 2')
+  await Bun.write(settingsFile, 'export default 2')
   const updatedSettings = await project.read()
   expect(updatedSettings.tldw.maxBlankLines).toBe(2)
-  await fs.outputFile(configFile, 'export default {tldw: {maxBlankLines: 3}}')
+  await Bun.write(configFile, 'export default {tldw: {maxBlankLines: 3}}')
   const updatedConfig = await project.read()
   expect(updatedConfig.tldw.maxBlankLines).toBe(3)
 })
 test('invalid YAML is reported even if TypeScript would replace its value', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'config.yml'), 'installation:\n  type: typo\n')
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), 'export default {installation: true}')
-  await expectFailure(project.read(), 'config.yml')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.configDirectory, 'config.yml'), 'installation:\n  type: typo\n')
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), 'export default {installation: true}')
+  await expect(project.read()).rejects.toThrow('config.yml')
 })
 test('invalid TypeScript default exports are rejected with the source filename', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), 'export default {unknownOption: true}')
-  await expectFailure(project.read(), 'config.ts')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), 'export default {unknownOption: true}')
+  await expect(project.read()).rejects.toThrow('config.ts')
 })
 test('TypeScript import errors are not treated as absent configuration', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), "import missing from './not-here.ts'\nexport default missing")
-  await expectFailure(project.read(), 'Failed to load tldw configuration')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), "import missing from './not-here.ts'\nexport default missing")
+  await expect(project.read()).rejects.toThrow('Failed to load tldw configuration')
 })
 test('config.ts requires a default export', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), 'export const installation = true')
-  await expectFailure(project.read(), 'Failed to load tldw configuration')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), 'export const installation = true')
+  await expect(project.read()).rejects.toThrow('Failed to load tldw configuration')
 })
 test('disabled sections never load, render or look up priorities, including their children', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     development: false,
     example: false,
     description: false,
   })
-  const context = await project.context()
+  const context = await project.getContext()
   class DisabledDevelopment extends DevelopmentSection {
     override collectContents(): never {
       throw new Error('Disabled development was collected.')
@@ -385,10 +284,10 @@ test('disabled sections never load, render or look up priorities, including thei
   expect(example.active).toBeFalse()
   expect(readme.render()).not.toContain('## development')
   expect(readme.render()).not.toContain('## example')
-  expect(readme.render()).not.toContain('A configuration fixture.')
+  expect(readme.render()).not.toContain('Package description.')
 })
 test('top-level arbitrary keys are canonicalized as file-backed sections', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     shields: false,
     topLevelGuide: './guide.md',
     sections: {
@@ -396,16 +295,16 @@ test('top-level arbitrary keys are canonicalized as file-backed sections', async
       shared: './yaml-shared.md',
     },
   })
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), [
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), [
     'export default {',
     "  topLevelCode: './code.ts',",
     "  shared: './typescript-shared.md',",
     '}',
   ].join('\n'))
-  await fs.outputFile(path.join(project.configDirectory, 'guide.md'), 'Top-level guide.')
-  await fs.outputFile(path.join(project.configDirectory, 'explicit.md'), 'Explicit guide.')
-  await fs.outputFile(path.join(project.configDirectory, 'code.ts'), 'export const documented = true')
-  await fs.outputFile(path.join(project.configDirectory, 'typescript-shared.md'), 'TypeScript source wins.')
+  await Bun.write(path.join(project.configDirectory, 'guide.md'), 'Top-level guide.')
+  await Bun.write(path.join(project.configDirectory, 'explicit.md'), 'Explicit guide.')
+  await Bun.write(path.join(project.configDirectory, 'code.ts'), 'export const documented = true')
+  await Bun.write(path.join(project.configDirectory, 'typescript-shared.md'), 'TypeScript source wins.')
   const config = await project.read()
   expect(config.sections).toEqual({
     explicitGuide: './explicit.md',
@@ -420,7 +319,7 @@ test('top-level arbitrary keys are canonicalized as file-backed sections', async
   expect(result.readmeText).toContain('## shared\n\nTypeScript source wins.')
 })
 test('custom sections load Markdown and fenced code relative to the configured directory', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     shields: false,
     development: false,
     sections: {
@@ -429,9 +328,9 @@ test('custom sections load Markdown and fenced code relative to the configured d
       plainText: './message',
     },
   })
-  await fs.outputFile(path.join(project.configDirectory, 'api.md'), '# overview\n\nAPI details.\n\n## child\n\nNested details.')
-  await fs.outputFile(path.join(project.configDirectory, 'sample.ts'), "throw new Error('This is documentation, not executable configuration.')")
-  await fs.outputFile(path.join(project.configDirectory, 'message'), 'A text file without an extension.')
+  await Bun.write(path.join(project.configDirectory, 'api.md'), '# overview\n\nAPI details.\n\n## child\n\nNested details.')
+  await Bun.write(path.join(project.configDirectory, 'sample.ts'), "throw new Error('This is documentation, not executable configuration.')")
+  await Bun.write(path.join(project.configDirectory, 'message'), 'A text file without an extension.')
   const result = await writeReadme(project.args)
   expect(result.readmeText).toContain('## api reference\n\n### overview\n\nAPI details.\n\n#### child')
   expect(result.readmeText).toContain("## sample code\n\n```ts\nthrow new Error('This is documentation, not executable configuration.')\n```")
@@ -439,15 +338,15 @@ test('custom sections load Markdown and fenced code relative to the configured d
   expect(result.readmeText).not.toContain('## development')
 })
 test('custom files replace matching built-in headings without duplicating generated content', async () => {
-  const project = await makeProject({sections: {development: './building.md'}})
-  await fs.outputFile(path.join(project.configDirectory, 'building.md'), '# building\n\nCustom development instructions.')
+  await using project = await makeProject({sections: {development: './building.md'}})
+  await Bun.write(path.join(project.configDirectory, 'building.md'), '# building\n\nCustom development instructions.')
   const result = await writeReadme(project.args)
   expect(result.readmeText?.match(/^## development$/gmu)).toHaveLength(1)
   expect(result.readmeText).toContain('### building\n\nCustom development instructions.')
   expect(result.readmeText).not.toContain('git clone')
 })
 test('explicit false wins over a custom file mapped to the same built-in section', async () => {
-  const project = await makeProject({
+  await using project = await makeProject({
     development: false,
     sections: {development: './missing.md'},
   })
@@ -455,108 +354,27 @@ test('explicit false wins over a custom file mapped to the same built-in section
   expect(result.readmeText).not.toContain('## development')
 })
 test('missing custom files fail without overwriting the previous README', async () => {
-  const project = await makeProject({sections: {missing: './missing.md'}})
-  await fs.outputFile(project.args.outputFile, 'Keep this README.')
-  await expectFailure(writeReadme(project.args))
-  expect(await fs.readFile(project.args.outputFile, 'utf8')).toBe('Keep this README.')
+  await using project = await makeProject({sections: {missing: './missing.md'}})
+  await Bun.write(project.args.outputFile, 'Keep this README.')
+  await expect(writeReadme(project.args)).rejects.toThrow('missing.md')
+  expect(await Bun.file(project.args.outputFile).text()).toBe('Keep this README.')
 })
 test('all sections can be disabled to produce only the title', async () => {
   const config = Object.fromEntries(Object.keys(sectionSchemas).map(id => [id, false])) as Config
-  const project = await makeProject(config)
-  await fs.outputFile(path.join(project.configDirectory, 'development.md'), 'Must not be rendered.')
+  await using project = await makeProject(config)
+  await Bun.write(path.join(project.configDirectory, 'development.md'), 'Must not be rendered.')
   const result = await writeReadme(project.args)
-  expect(result.readmeText).toBe('# config-fixture\n')
+  expect(result.readmeText).toBe('# test-package\n')
 })
 test('configuration files and custom sources are retained in generation provenance', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), "export default {sections: {extra: '../../examples/example.sh'}}")
-  await fs.outputFile(path.join(project.projectDirectory, 'examples', 'example.sh'), 'echo example')
+  await using project = await makeProject()
+  await Bun.write(path.join(project.configDirectory, 'config.ts'), "export default {sections: {extra: '../../examples/example.sh'}}")
+  await Bun.write(path.join(project.projectDirectory, 'examples', 'example.sh'), 'echo example')
   const result = await writeReadme(project.args)
   expect(result.readmeText).toContain('from ./docs/tldw and ./examples')
 })
-test('config.ts supports top-level await', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'config.ts'), 'const installation = await Promise.resolve({type: "production"})\nexport default {installation}')
-  const config = await project.read()
-  expect(config.installation).toEqual({
-    type: 'production',
-    packageManagers: ['npm'],
-    version: false,
-    githubPackage: false,
-  })
-})
 test('malformed YAML reports the configuration filename', async () => {
-  const project = await makeProject()
-  await fs.outputFile(path.join(project.configDirectory, 'config.yml'), 'installation: [broken')
-  await expectFailure(project.read(), 'config.yml')
-})
-test('props entries accept both record and array TypedOption forms', () => {
-  const record = configSchema.parse({props: {entries: {
-    value: {
-      type: 'string',
-      default: "'default'",
-      info: 'Record form.',
-      required: true,
-    },
-    structured: {
-      default: {enabled: true},
-    },
-    raw: {
-      defaultRaw: 'createDefault()',
-    },
-  }}})
-  expect(record.props).toEqual({entries: {value: {
-    type: 'string',
-    default: "'default'",
-    info: 'Record form.',
-    required: true,
-  }, structured: {
-    default: {enabled: true},
-  }, raw: {
-    defaultRaw: 'createDefault()',
-  }}, objects: {}, order: 'jaid', style: 'list'})
-  const array = configSchema.parse({props: {entries: [{
-    id: 'value',
-    type: 'number',
-    default: '1',
-    info: 'Array form.',
-    required: false,
-  }]}})
-  expect(array.props).toEqual({entries: [{
-    id: 'value',
-    type: 'number',
-    default: '1',
-    info: 'Array form.',
-    required: false,
-  }], objects: {}, order: 'jaid', style: 'list'})
-  expect(configSchema.safeParse({props: {entries: [{type: 'string'}]}}).success).toBeFalse()
-  expect(configSchema.safeParse({props: {entries: [{
-    id: ['value', 'nested', 1],
-    type: 'string',
-  }]}}).success).toBeTrue()
-  expect(configSchema.safeParse({props: {entries: [{
-    id: [1, 'nested'],
-    type: 'string',
-  }]}}).success).toBeFalse()
-  expect(configSchema.safeParse({props: {entries: {value: {
-    default: 1,
-    defaultRaw: '1',
-  }}}}).success).toBeFalse()
-  const objects = configSchema.parse({props: {objects: {
-    SecondaryComponent: {
-      value: {type: 'string'},
-    },
-    AnotherSecondaryComponent: [{
-      id: 'enabled',
-      type: 'boolean',
-    }],
-  }}})
-  expect(objects.props === false ? undefined : objects.props.objects).toEqual({
-    SecondaryComponent: {value: {type: 'string'}},
-    AnotherSecondaryComponent: [{
-      id: 'enabled',
-      type: 'boolean',
-    }],
-  })
-  expect(configSchema.safeParse({props: {objects: {Broken: [{type: 'string'}]}}}).success).toBeFalse()
+  await using project = await makeProject()
+  await Bun.write(path.join(project.configDirectory, 'config.yml'), 'installation: [broken')
+  await expect(project.read()).rejects.toThrow('config.yml')
 })

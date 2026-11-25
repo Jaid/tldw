@@ -307,39 +307,6 @@ export const getLinkHost = (link: string) => {
   }
 }
 
-export const normalizeReadmeText = (input: string) => {
-  return `${input.replaceAll(/\r\n?/gu, '\n').trim()}\n`
-}
-
-export const applyMaxBlankLines = (input: string, maxBlankLines: number) => {
-  const normalizedInput = input.replaceAll(/\r\n?/gu, '\n')
-  const lines = normalizedInput.split('\n')
-  const outputLines: Array<string> = []
-  let blankLines = 0
-  let activeFenceMarker: string | null = null
-  for (const line of lines) {
-    const fenceMarker = /^(?<indent>\s*)(?<marker>`{3,}|~{3,})/u.exec(line)?.groups?.marker ?? null
-    if (fenceMarker) {
-      if (activeFenceMarker === fenceMarker) {
-        activeFenceMarker = null
-      } else if (activeFenceMarker === null) {
-        activeFenceMarker = fenceMarker
-      }
-    }
-    const isBlankLine = line.trim().length === 0
-    if (activeFenceMarker === null && isBlankLine) {
-      blankLines++
-      if (blankLines > maxBlankLines) {
-        continue
-      }
-    } else {
-      blankLines = 0
-    }
-    outputLines.push(line)
-  }
-  return `${outputLines.join('\n').trim()}\n`
-}
-
 export const getFileStem = (file: string) => {
   return path.basename(file, path.extname(file))
 }

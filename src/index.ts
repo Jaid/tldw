@@ -7,11 +7,11 @@ import fs from 'fs-extra'
 
 import generateReadme from './generateReadme.ts'
 import {createReadmeContext} from './lib/createReadmeContext.ts'
-import {applyMaxBlankLines, normalizeReadmeText} from './lib/helpers.ts'
+import {applyMaxBlankLines} from './lib/markdownLines.ts'
 
 export const writeReadme = async (args: CliArgs): Promise<WriteReadmeResult> => {
   const context = await createReadmeContext(args)
-  const readmeText = applyMaxBlankLines(normalizeReadmeText(await generateReadme(context)), context.config.tldw.maxBlankLines)
+  const readmeText = applyMaxBlankLines(await generateReadme(context), context.config.tldw.maxBlankLines)
   const previousReadme = await fs.pathExists(args.outputFile) ? await Bun.file(args.outputFile).text() : null
   const bytes = Buffer.byteLength(readmeText)
   if (previousReadme === readmeText) {

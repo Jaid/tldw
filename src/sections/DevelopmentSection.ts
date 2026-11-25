@@ -1,11 +1,11 @@
 import type {SectionContents} from './base/Section.ts'
 
+import {existsSync} from 'node:fs'
+
 import fencen from 'fencen'
 import flattenString from 'flatten-string'
 import * as path from 'forward-slash-path'
-import fs from 'fs-extra'
 
-import {isSectionExplicitlyConfigured} from '../lib/readConfig.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 
 interface DevelopmentScript {
@@ -72,12 +72,7 @@ export class DevelopmentSection extends HeaderSection {
   }
 
   override isEnabled() {
-    if (this.context.config.development !== false) {
-      return true
-    }
-    if (isSectionExplicitlyConfigured(this.context.config, this.id)) {
-      return false
-    }
-    return this.getMarkdownFiles().some(file => fs.existsSync(file))
+    const {development} = this.context.config
+    return development === undefined ? this.getMarkdownFiles().some(file => existsSync(file)) : development !== false
   }
 }

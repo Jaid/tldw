@@ -5,9 +5,11 @@ import MarkdownMap from 'markdown-map'
 
 import {sectionSchemas} from '../../config.schema.ts'
 import {readOptionalText} from '../../lib/helpers.ts'
+import {scanMarkdownLines} from '../../lib/markdownLines.ts'
 
 export type SectionContents = NonNullable<ReturnType<MarkdownMap['get']>>
-export type SectionLoadResult = boolean | undefined
+/** Return false to omit the section from this and subsequent renders. */
+export type SectionLoadResult = boolean | void
 
 interface MarkdownHeading {
   hashes: string
@@ -26,23 +28,8 @@ export const sortSectionsByPriority = <SectionType extends Section>(sections: Re
 const normalizeMarkdownHeadingDepth = (markdown: string, targetDepth: number) => {
   const lines = markdown.replaceAll(/\r\n?/gu, '\n').split('\n')
   const headings: Array<MarkdownHeading> = []
-  let fence: {
-    character: string
-    length: number
-  } | undefined
-  for (const [lineIndex, line] of lines.entries()) {
-    const possibleFence = /^ {0,3}(?<marker>`{3,}|~{3,})/u.exec(line)?.groups?.marker
-    if (fence) {
-      if (possibleFence?.[0] === fence.character && possibleFence.length >= fence.length && /^ {0,3}(?:`+|~+)[\t ]*$/u.test(line)) {
-        fence = undefined
-      }
-      continue
-    }
-    if (possibleFence) {
-      fence = {
-        character: possibleFence[0],
-        length: possibleFence.length,
-      }
+  for (const {index: lineIndex, line, fenced} of scanMarkdownLines(lines)) {
+    if (fenced) {
       continue
     }
     const heading = /^(?<indent> {0,3})(?<hashes>#{1,6})[\t ].+/u.exec(line)?.groups
@@ -98,6 +85,10 @@ export abstract class Section {
     return {content: [...this.#markdown]}
   }
 
+  protected collectInlineChildren() {
+    return sortSectionsByPriority(this.children.filter(section => section.active)).flatMap(section => section.collectContents().content ?? [])
+  }
+
   getContentDirectories() {
     return [...new Set([
       path.resolve(this.context.projectDirectory, 'docs'),
@@ -122,7 +113,6 @@ export abstract class Section {
   async load?(): Promise<SectionLoadResult> {
     const content = await Promise.all(this.getMarkdownFiles().map(readOptionalText))
     this.#markdown = content.filter((entry): entry is string => entry !== null && entry.trim().length > 0)
-    return true
   }
 
   render(): string | null {

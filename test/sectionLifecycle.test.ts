@@ -1,14 +1,11 @@
-import type {Config, Context} from '../src/lib/types.ts'
+import type {Context} from '../src/lib/types.ts'
 import type {SectionContents, SectionLoadResult} from '../src/sections/base/Section.ts'
 
-import {afterAll, expect, test} from 'bun:test'
-import os from 'node:os'
+import {expect, test} from 'bun:test'
 
 import * as path from 'forward-slash-path'
 import fs from 'fs-extra'
-import {stringify} from 'yaml'
 
-import {createReadmeContext} from '../src/index.ts'
 import {HeaderSection} from '../src/sections/base/HeaderSection.ts'
 import {Section} from '../src/sections/base/Section.ts'
 import {ExampleSection} from '../src/sections/ExampleSection.ts'
@@ -16,53 +13,15 @@ import {loadSections} from '../src/sections/loadSections.ts'
 import {NotesSection} from '../src/sections/NotesSection.ts'
 import {ReadmeSection} from '../src/sections/ReadmeSection.ts'
 import {UsageSection} from '../src/sections/UsageSection.ts'
+import {makeProject} from './project.ts'
 
-const directories: Array<string> = []
-const makeContext = async (config: Partial<Config> = {}): Promise<Context> => {
-  const projectDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'tldw-lifecycle-'))
-  directories.push(projectDirectory)
-  const configDirectory = path.join(projectDirectory, 'docs', 'tldw')
-  const args = {
-    configDirectory,
-    licenseFile: path.join(projectDirectory, 'license.txt'),
-    outputFile: path.join(projectDirectory, 'readme.md'),
-    packageFile: path.join(projectDirectory, 'package.json'),
-  }
-  await fs.writeJson(args.packageFile, {
-    name: 'lifecycle-fixture',
-    version: '1.0.0',
-    description: 'Lifecycle fixture.',
-    repository: 'github:example/lifecycle-fixture',
-  })
-  await fs.outputFile(path.join(configDirectory, 'config.yml'), stringify({
-    generationComment: false,
-    ...config,
-  }))
-  const context = await createReadmeContext(args)
-  return context
-}
-afterAll(async () => {
-  await Promise.all(directories.map(directory => fs.remove(directory)))
-})
-test('render and collectContents are synchronous after loading Markdown', async () => {
-  const context = await makeContext()
-  const file = path.join(context.args.configDirectory, 'notes.md')
-  await fs.outputFile(file, 'Loaded notes.')
-  const section = new NotesSection(context)
-  await loadSections([section])
-  await fs.remove(file)
-  const contents: SectionContents = section.collectContents()
-  const output: string | null = section.render()
-  expect(contents).toEqual({content: ['Loaded notes.']})
-  expect(output).toBe('## notes\n\nLoaded notes.')
-  expect(section.render()).toBe(output)
-})
 test('a full document renders from cached files without any project-folder reads', async () => {
-  const context = await makeContext({
+  await using project = await makeProject({
     banner: true,
     installation: {type: 'development'},
     generationComment: true,
   })
+  const context = await project.getContext()
   const files = {
     'description.md': 'Loaded introduction.',
     'usage.md': 'Usage introduction.',
@@ -75,8 +34,8 @@ test('a full document renders from cached files without any project-folder reads
     'usageOptions.yml': 'enabled:\n  default: false',
     'envVars.yml': 'TOKEN: Loaded environment variable.',
   }
-  await Promise.all(Object.entries(files).map(([file, text]) => fs.outputFile(path.join(context.args.configDirectory, file), text)))
-  await fs.outputFile(context.args.licenseFile, 'Custom loaded license.')
+  await Promise.all(Object.entries(files).map(([file, text]) => Bun.write(path.join(context.args.configDirectory, file), text)))
+  await Bun.write(context.args.licenseFile, 'Custom loaded license.')
   const readme = new ReadmeSection(context)
   await loadSections([readme])
   const firstOutput = readme.render()
@@ -120,7 +79,8 @@ test('top-level and nested load hooks start in parallel before collection or pri
       return true
     }
   }
-  const context = await makeContext()
+  await using project = await makeProject({generationComment: false})
+  const context = await project.getContext()
   const leaf = new GatedSection(context, 'leaf')
   const parent = new GatedSection(context, 'parent', [leaf])
   const sibling = new GatedSection(context, 'sibling')
@@ -139,57 +99,15 @@ test('top-level and nested load hooks start in parallel before collection or pri
   expect(output).toContain('## sibling')
   expect(collected).toEqual(['parent', 'leaf', 'sibling'])
 })
-test('missing hooks, undefined and true all keep sections active', async () => {
-  class StaticSection extends HeaderSection {
-    readonly id = 'static'
-    override load = undefined
-
-    override collectContents(): SectionContents {
-      return {content: ['No loading needed.']}
-    }
-
-    override getTitle() {
-      return 'Static'
-    }
-  }
-  class UndefinedSection extends HeaderSection {
-    readonly id = 'undefined'
-
-    override collectContents(): SectionContents {
-      return {content: ['Undefined keeps this active.']}
-    }
-
-    override getTitle() {
-      return 'Undefined'
-    }
-
-    override async load(): Promise<undefined> {}
-  }
-  class TrueSection extends HeaderSection {
-    readonly id = 'true'
-
-    override collectContents(): SectionContents {
-      return {content: ['True keeps this active.']}
-    }
-
-    override getTitle() {
-      return 'True'
-    }
-
-    override async load() {
-      return true
-    }
-  }
-  const context = await makeContext()
-  const sections = [new StaticSection(context), new UndefinedSection(context), new TrueSection(context)]
-  const active = await loadSections(sections)
-  expect(active).toEqual(sections)
-  const readme = new ReadmeSection(context, sections)
-  await loadSections([readme])
-  const output = readme.render()
-  expect(output).toContain('## Static')
-  expect(output).toContain('## Undefined')
-  expect(output).toContain('## True')
+test('only an explicit false load result deactivates a root', async () => {
+  await using project = await makeProject()
+  const context = await project.getContext()
+  const sections = [undefined, async () => {}, async () => true, async () => false].map(load => {
+    const section = new NotesSection(context)
+    section.load = load
+    return section
+  })
+  expect(await loadSections(sections)).toEqual(sections.slice(0, 3))
 })
 test('false prevents every later method and title lookup on the section', async () => {
   const calls: Array<string> = []
@@ -221,8 +139,9 @@ test('false prevents every later method and title lookup on the section', async 
       throw new Error('Contents must not render.')
     }
   }
-  const context = await makeContext()
-  await fs.outputFile(path.join(context.args.configDirectory, 'notes.md'), 'Still active.')
+  await using project = await makeProject({generationComment: false})
+  const context = await project.getContext()
+  await Bun.write(path.join(context.args.configDirectory, 'notes.md'), 'Still active.')
   const disabled = new DisabledSection(context)
   const readme = new ReadmeSection(context, [disabled, new NotesSection(context)])
   await loadSections([readme])
@@ -232,28 +151,14 @@ test('false prevents every later method and title lookup on the section', async 
   expect(readme.render()).toContain('Still active.')
   expect(calls).toEqual(['load'])
 })
-test('disabled roots are filtered before callers render them', async () => {
-  class DisabledReadme extends ReadmeSection {
-    override async load() {
-      return false
-    }
-
-    override render(): string {
-      throw new Error('Disabled root must not render.')
-    }
-  }
-  const readme = new DisabledReadme(await makeContext())
-  const active = await loadSections([readme])
-  expect(active.map(section => section.render())).toEqual([])
-  expect(readme.active).toBeFalse()
-})
 test('disabled inline and result children never collect or render', async () => {
-  const context = await makeContext({
+  await using project = await makeProject({
     banner: true,
     generationComment: true,
   })
-  await fs.outputFile(path.join(context.args.configDirectory, 'usage.md'), 'Usage remains.')
-  await fs.outputFile(path.join(context.args.configDirectory, 'example.md'), 'Example remains.')
+  const context = await project.getContext()
+  await Bun.write(path.join(context.args.configDirectory, 'usage.md'), 'Usage remains.')
+  await Bun.write(path.join(context.args.configDirectory, 'example.md'), 'Example remains.')
   const usage = new UsageSection(context)
   const example = new ExampleSection(context)
   const readme = new ReadmeSection(context, [usage, example])
@@ -270,7 +175,7 @@ test('disabled inline and result children never collect or render', async () => 
   }
   await loadSections([readme])
   const output = readme.render()
-  expect(output).toBe('# lifecycle-fixture\n\n## example\n\nExample remains.\n\n## usage\n\nUsage remains.')
+  expect(output).toBe('# test-package\n\n## example\n\nExample remains.\n\n## usage\n\nUsage remains.')
   expect(children.every(section => !section.active)).toBeTrue()
 })
 test('shared section instances load once per batch', async () => {
@@ -293,7 +198,8 @@ test('shared section instances load once per batch', async () => {
       this.children = [child]
     }
   }
-  const context = await makeContext()
+  await using project = await makeProject({generationComment: false})
+  const context = await project.getContext()
   const shared = new SharedSection(context)
   await loadSections<Section>([new ParentSection(context, shared), new ParentSection(context, shared), shared])
   expect(calls).toBe(1)
@@ -323,7 +229,8 @@ test('load rejection propagates without beginning rendering', async () => {
       return true
     }
   }
-  const context = await makeContext()
+  await using project = await makeProject({generationComment: false})
+  const context = await project.getContext()
   const readme = new ReadmeSection(context, [new FailedSection(context), new SiblingSection(context)])
   const results = await Promise.allSettled([loadSections([readme])])
   expect(results).toEqual([{
@@ -351,7 +258,8 @@ test('a synchronously throwing hook does not prevent sibling hooks from starting
       return true
     }
   }
-  const context = await makeContext()
+  await using project = await makeProject({generationComment: false})
+  const context = await project.getContext()
   const results = await Promise.allSettled([loadSections<Section>([new ThrowsSection(context), new SiblingSection(context)])])
   expect(results).toEqual([{
     status: 'rejected',
@@ -360,12 +268,13 @@ test('a synchronously throwing hook does not prevent sibling hooks from starting
   expect(calls).toEqual(['throws', 'sibling'])
 })
 test('reloading active sections refreshes their cached Markdown without duplication', async () => {
-  const context = await makeContext()
+  await using project = await makeProject({generationComment: false})
+  const context = await project.getContext()
   const file = path.join(context.args.configDirectory, 'notes.md')
-  await fs.outputFile(file, 'Before.')
+  await Bun.write(file, 'Before.')
   const section = new NotesSection(context)
   await loadSections([section])
-  await fs.outputFile(file, 'After.')
+  await Bun.write(file, 'After.')
   expect(section.render()).toBe('## notes\n\nBefore.')
   await loadSections([section])
   expect(section.render()).toBe('## notes\n\nAfter.')

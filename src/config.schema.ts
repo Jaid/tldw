@@ -12,7 +12,6 @@ const section = <Schema extends zod.ZodType>(schema: Schema) => zod.union([
   schema,
 ])
 const basicSection = section(zod.strictObject({})).prefault({})
-const optInBasicSection = section(zod.strictObject({})).default(false)
 
 export const bannerDefinitionSchema = zod.strictObject({
   text: zod.string().optional(),
@@ -79,7 +78,6 @@ const installationSchema = zod.strictObject({
 const pageUrlSchema = zod.union([zod.url(), zod.array(zod.url()).min(1)])
 const pageSchema = zod.strictObject({url: pageUrlSchema})
 
-// These keys also identify the built-in sections that can be disabled before loading.
 export const sectionSchemas = {
   advancedUsage: basicSection,
   api: basicSection,
@@ -94,7 +92,7 @@ export const sectionSchemas = {
     link: zod.string().nullable().default(null),
     linkName: zod.string().nullable().default(null),
   })).prefault({}),
-  development: optInBasicSection,
+  development: section(zod.strictObject({})).optional(),
   environmentVariables: section(zod.strictObject({
     values: zod.record(zod.string(), zod.string()).default({}),
   })).prefault({}),
@@ -160,7 +158,6 @@ const terminalSchema = zod.strictObject({
 
 export const tldwSchema = zod.strictObject({
   maxBlankLines: zod.int().nonnegative().default(1),
-  // Shared by installation and the browser section.
   needsNodeRuntime: zod.boolean().default(true),
   svgStrategy: svgStrategySchema.default('file'),
   terminal: terminalSchema.prefault({}),
@@ -187,9 +184,8 @@ export const configSchema = zod.object({
   }
 })
 
-/** Configuration accepted in config.ts and config.yml, before defaults are applied. */
+/** Use this input type in config.ts, before defaults are applied. */
 export type Config = zod.input<typeof configSchema>
-/** Validated configuration consumed by sections. */
 export type ResolvedConfig = zod.output<typeof configSchema>
 export type InstallationType = zod.output<typeof installationTypeSchema>
 export type SvgStrategy = zod.output<typeof svgStrategySchema>
