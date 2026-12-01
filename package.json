@@ -40,7 +40,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "clerc": "2.0.0-beta.3",
+    "clerc": "2.0.0-beta.5",
     "fencen": "0.1.0",
     "filesize": "11.0.35",
     "flatten-string": "0.2.0",
@@ -57,7 +57,7 @@
   },
   "devDependencies": {
     "bundil": "0.1.0",
-    "eslint": "10.15.0",
+    "eslint": "10.16.0",
     "eslint-config-jaid": "37.1.0",
     "fs-extra": "11.4.1",
     "github-markdown-css": "5.9.0",
