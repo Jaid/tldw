@@ -1,16 +1,15 @@
 #!/usr/bin/env bun
 
-import {clerc} from 'clerc'
+import {cli as createCli} from 'clerc'
 
 import metadata from '#root/package.json' with {type: 'json'}
 
 import {logWriteReadmeResult, writeReadme} from './index.ts'
 
-export const cli = clerc({
+export const cli = createCli({
   name: metadata.name,
   version: metadata.version,
   description: metadata.description,
-}).command({
   flags: {
     outputFile: {
       type: String,
