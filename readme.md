@@ -174,6 +174,6 @@ The generation comment names documentation directories containing source files, 
 Copyright © 2026, Jaid \<jaid.jsx@gmail.com> (https://github.com/Jaid)
 
 <!--
-readme generated with tldw v9.9.0 from ./docs/tldw
+readme generated with tldw v10.0.0 from ./docs/tldw
 github.com/Jaid/tldw
 -->
