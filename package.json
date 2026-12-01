@@ -29,7 +29,7 @@
     "#root/*": "./*"
   },
   "scripts": {
-    "build": "bun build src/index.ts src/cli.ts --target=bun --packages=external --outdir=dist",
+    "build": "bundil",
     "check": "bun run lint && bun run typecheck && bun run test",
     "dev": "bun --watch src/cli.ts",
     "lint": "eslint . --max-warnings 0",
@@ -56,6 +56,7 @@
     "@types/serialize-javascript": "5.0.4"
   },
   "devDependencies": {
+    "bundil": "0.1.0",
     "eslint": "10.15.0",
     "eslint-config-jaid": "37.1.0",
     "fs-extra": "11.4.1",
