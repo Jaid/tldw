@@ -106,7 +106,7 @@ Built-in sections have top-level configuration keys matching their IDs. `false` 
 
 `banner` is off by default. The default shield row contains the npm version and license when provided; the Bun shield is available only when configured explicitly. `shields: false` disables the top shield section; `shields.exclude` also applies to badges embedded in other sections. `cliUsage` automatically selects a command for global installation; otherwise it needs an explicit `binName`. `tryInBrowser: true` explicitly enables browser instructions and `tryInBrowser: false` disables the entire section.
 
-`development: true` or `development: {}` enables generated development commands. When the key is omitted, a conventional `development.md` enables the section. Explicit `development: false` suppresses it even when the file exists.
+`development: true` or `development: {}` enables generated development commands. When the setting is omitted, either `development.md` or a file matching `development/*.md` enables the section. Explicit `development: false` suppresses both the fragments and the commands.
 
 Document-wide settings live under `tldw`. `tldw.needsNodeRuntime` is shared by Installation and TryInBrowser; when it is `false`, browser instructions are automatically enabled unless explicitly disabled. `tldw.maxBlankLines` is a nonnegative integer and defaults to `1`. `tldw.svgStrategy` controls generated SVG output and defaults to `file`; `bundleSvg` inserts raw SVG markup and `bundleImg` inserts an `<img>` with a base64 data URL. `tldw.terminal.prompt` defaults to `false`; `true` prepends an automatically derived prompt such as `> bun ./minimalExample.ts` to generated terminal screenshots, with `> ` rendered in green and the script path rendered in blue, while a string is inserted verbatim as the prompt line. `tldw.terminal.columns` defaults to `120` and controls the generated terminal grid width. `tldw.terminal.decoration` defaults to `false`; `windowsTerminal` adds Windows Terminal chrome and uses the current package name as the tab title. `tldw.terminal.width` defaults to `768`; a positive integer limits the displayed terminal image width in pixels without changing its columns or generated SVG grid, while `false` disables the display-width limit.
 
@@ -122,7 +122,9 @@ Custom section titles are derived from their IDs, such as `sampleConfig → samp
 
 ### automatic Markdown sections
 
-Section Markdown can live directly in `docs` or in `docs/tldw`. If both files exist, direct `docs` content is rendered first. This discovery continues alongside custom file-backed sections.
+Sections look for `<key>.md` in `docs` and in the configured fragment directory (by default `docs/tldw`), in that order. Headed sections also load **mini files** matching `<key>/*.md` directly inside those directories, without recursing. After the section body, minis render in root order and then in numeric filename order (`2` before `10`). A file explicitly mapped through `sections` still replaces automatic content.
+
+A mini file that starts with `# Title` uses that heading as its subsection title if the file has no other H1. Otherwise, the filename without `.md` supplies the title, with underscores replaced by spaces. The file’s headings are nested beneath it. For example, `development/build_steps.md` starting with `# Build` and containing `## Tests` renders `### Build` and `#### Tests`. If it instead contains `# Linux` and `# Windows`, it renders `### build steps` with `#### Linux` and `#### Windows`. Heading-like text in fenced code blocks does not count. Blank mini files are skipped.
 
 Available headed IDs, in display order, are `intro`, `screenshots`, `minimalExample`, `features`, `installation`, `requirements`, `setup`, `warning`, `example`, `usage`, `advancedUsage`, `options`, `api`, `props`, `tryInBrowser`, `cliUsage`, `urlQueryParameters`, `environmentVariables`, `notes`, `related`, `faq`, `legal`, `architecture`, `development`, `license` and `thirdParties`.
 
@@ -130,13 +132,31 @@ Available headed IDs, in display order, are `intro`, `screenshots`, `minimalExam
 
 Sections are ordered by `getPriority()`. The default is `100` and higher priorities render first. Intro, Screenshots and Features appear in that order before Installation.
 
+#### reusing a section class in the Bun API
+
+Pass a key when constructing a second instance. For example, this adds release notes alongside the built-in notes section:
+
+```ts
+import {createReadmeContext, createSections, loadSections, NotesSection, ReadmeSection} from 'tldw'
+
+const context = await createReadmeContext()
+const releaseNotes = new NotesSection(context, 'releaseNotes')
+const readme = new ReadmeSection(context, createSections(context, [releaseNotes]))
+await loadSections([readme])
+const markdown = readme.render()
+```
+
+Both instances have `id === 'notes'`, so `notes: false` disables both. Their keys select different fragments and headings: `notes.md` renders under `## notes` and `releaseNotes.md` under `## release notes`. The default key is the ID. Active headed siblings need distinct keys and distinct rendered titles. In a `HeaderSection` subclass, override `getDefaultTitle()` to customize the unkeyed heading without overriding the headings of keyed instances.
+
+`createSections` applies file overrides by key, so `sections.releaseNotes` replaces only the extra instance. A key also names section-specific files and directories such as example scripts or screenshot folders. It does not rename shared inputs such as `license.txt` or `result.ts`.
+
 ### specialized source files
 
 `docs/tldw/envVars.yml` supplements `environmentVariables.values`. Values in the YAML file win when a variable occurs in both places. `docs/tldw/usageOptions.yml` describes option types, defaults and explanations, supplemented by inputs from the project’s `action.yml`.
 
 Minimal-example source is loaded from the first existing `docs/tldw/minimalExample.{ts,tsx,js,jsx}` and renders immediately above Features. Full example source is loaded from the first existing `docs/tldw/example.{ts,tsx,js,jsx}`. Named example results use `docs/tldw/result*.{ts,tsx,js,jsx}`. The unqualified `result.{ts,tsx,js,jsx}` belongs below Usage.
 
-Usage also collects all `usage.{ts,tsx,js,jsx}` files and all files matching `usage/*.*`, both in `docs` and in `docs/tldw`. Markdown files remain Markdown; other files become safe code fences. A matching `.ansi.log` beside a Usage, Example or Minimal Example script is rendered with `vectorize-terminal` directly below that script. With the default `file` SVG strategy, tldw writes a sibling `.ansi.svg` and references it from the README. Generated banners use the same strategy; `file` writes `banner.svg` in the configured tldw directory.
+Usage also collects all `usage.{ts,tsx,js,jsx}` files and all files matching `usage/*.*`, both in `docs` and in `docs/tldw`. Files matching `usage/*.md` become mini subsections; the other source files appear as code fences in the Usage body. A matching `.ansi.log` beside a Usage, Example or Minimal Example script is rendered with `vectorize-terminal` directly below that script. With the default `file` SVG strategy, tldw writes a sibling `.ansi.svg` and references it from the README. Generated banners use the same strategy; `file` writes `banner.svg` in the configured tldw directory.
 
 Screenshots are discovered recursively under `docs/screenshots` and `docs/tldw/screenshots`. Supported formats are AVIF, GIF, JPEG, PNG, SVG and WebP. Project-level screenshots come first, with numeric-natural filename ordering within each directory. Image URLs are relative to the project root.
 

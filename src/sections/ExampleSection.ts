@@ -12,8 +12,8 @@ export class ExampleSection extends CodeExampleSection {
   readonly id = 'example'
   #results: Awaited<ReturnType<typeof readExampleResults>> = []
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const resultVerb = this.context.config.example !== false && this.context.config.example.resultMayVary ? 'will be something like' : 'will be'
     return {
       ...contents,

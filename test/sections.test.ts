@@ -6,6 +6,7 @@ import * as path from 'forward-slash-path'
 import {stringify} from 'yaml'
 
 import {writeReadme} from '../src/index.ts'
+import {ApiSection} from '../src/sections/ApiSection.ts'
 import {HeaderSection} from '../src/sections/base/HeaderSection.ts'
 import {Section} from '../src/sections/base/Section.ts'
 import {CliUsageSection} from '../src/sections/CliUsageSection.ts'
@@ -309,6 +310,73 @@ test('equal priorities preserve registration order', async () => {
   const output = readme.render()
   expect(output.match(/^## .+$/gmu)).toEqual(['## Second', '## First'])
 })
+test('keyed instances of the same section load and render separate fragments in one README', async () => {
+  await using project = await makeProject({
+    shields: false,
+    generationComment: false,
+  }, {description: ''})
+  await Bun.write(path.join(project.projectDirectory, 'docs/api.md'), 'Public endpoints.')
+  await Bun.write(path.join(project.configDirectory, 'internalApi.md'), 'Internal endpoints.')
+  const context = await project.getContext()
+  const api = new ApiSection(context)
+  const internal = new ApiSection(context, 'internalApi')
+  expect([api.id, internal.id]).toEqual(['api', 'api'])
+  expect([api.key, internal.key]).toEqual(['api', 'internalApi'])
+  const readme = new ReadmeSection(context, [api, internal])
+  await loadSections([readme])
+  expect(internal.render()).toBe('## internal api\n\nInternal endpoints.')
+  expect(readme.render()).toBe('# test-package\n\n## API\n\nPublic endpoints.\n\n## internal api\n\nInternal endpoints.')
+})
+test('a custom instance key does not change which section settings apply', async () => {
+  await using project = await makeProject({notes: false})
+  const context = await project.getContext()
+  const sections = [new NotesSection(context), new NotesSection(context, 'releaseNotes')]
+  expect(await loadSections(sections)).toEqual([])
+})
+test('a configured file replaces just the registered instance with the matching key', async () => {
+  await using project = await makeProject({sections: {releaseNotes: './changes.md'}})
+  await Bun.write(path.join(project.configDirectory, 'notes.md'), 'General notes.')
+  await Bun.write(path.join(project.configDirectory, 'releaseNotes.md'), 'Unused fragment.')
+  await Bun.write(path.join(project.configDirectory, 'changes.md'), 'Release changes.')
+  const context = await project.getContext()
+  const sections = createSections(context, [new NotesSection(context, 'releaseNotes')])
+  const notes = sections.filter(section => section.key === 'notes' || section.key === 'releaseNotes')
+  expect(notes.map(section => [section.id, section.key])).toEqual([['notes', 'notes'], ['notes', 'releaseNotes']])
+  await loadSections(notes)
+  expect(notes.map(section => section.render())).toEqual(['## notes\n\nGeneral notes.', '## release notes\n\nRelease changes.'])
+})
+test('keyed sections discover their own named code files and asset directories', async () => {
+  await using project = await makeProject()
+  const docs = path.join(project.projectDirectory, 'docs')
+  await Bun.write(path.join(project.configDirectory, 'demo[2].ts'), 'const demo = 2')
+  await Bun.write(path.join(docs, 'guide.js'), 'guide()')
+  await Bun.write(path.join(docs, 'guide/data.json'), '42')
+  await Bun.write(path.join(docs, 'gallery/image.svg'), '<svg/>')
+  const context = await project.getContext()
+  const example = new MinimalExampleSection(context, 'demo[2]')
+  const usage = new UsageSection(context, 'guide')
+  const screenshots = new ScreenshotsSection(context, 'gallery')
+  const readme = new ReadmeSection(context, [example, usage, screenshots])
+  await loadSections([readme])
+  expect(example.render()).toContain('```ts\nconst demo = 2\n```')
+  expect(usage.collectContents().content).toEqual(['```js\nguide()\n```', '```json\n42\n```'])
+  expect(screenshots.render()).toContain('![image](docs/gallery/image.svg)')
+  expect(readme.render()).toContain(`readme generated with tldw v${context.tldwVersion} from ./docs and ./docs/tldw`)
+})
+test('instance keys cannot be blank, multiline or paths', async () => {
+  await using project = await makeProject()
+  const context = await project.getContext()
+  for (const key of ['', ' ', '.', '..', '../notes', String.raw`a\b`, 'one\ntwo']) {
+    expect(() => new NotesSection(context, key)).toThrow(TypeError)
+  }
+})
+test('duplicate headed keys fail even when the displayed titles differ', async () => {
+  await using project = await makeProject()
+  const context = await project.getContext()
+  const readme = new ReadmeSection(context, [new ApiSection(context), new NotesSection(context, 'api')])
+  await loadSections([readme])
+  expect(() => readme.render()).toThrow('Duplicate README section key: api')
+})
 test('duplicate headed titles fail instead of silently dropping content', async () => {
   await using project = await makeProject()
   const context = await project.getContext()
@@ -388,6 +456,68 @@ test('Development is opt-in but conventional Markdown activates it', async () =>
   expect(markdownSection.active).toBeTrue()
   expect(markdownSection.render()).toContain('Project-specific development notes.')
   expect(markdownSection.render()).toContain('### setting up')
+})
+test('mini Markdown files alone enable Development and keep their heading hierarchy', async () => {
+  await using project = await makeProject()
+  const directory = path.join(project.configDirectory, 'development')
+  await Bun.write(path.join(directory, '2-bench.md'), '# Benchmarks_v2\r\n\r\nSome # text.\r\n\r\n## Measurements\r\n\r\n~~~md\r\n# Not another H1\r\n~~~')
+  await Bun.write(path.join(directory, '10-changes.md'), '# Before\n\n## Details\n\n# After')
+  await Bun.write(path.join(directory, 'concepts.v2.md'), 'Introduction.\n\n# Gallery\n\n## Studio')
+  await Bun.write(path.join(directory, 'plain_text_notes.md'), 'No headings here.')
+  await Bun.write(path.join(directory, 'nested/ignored.md'), 'Too deep.')
+  await Bun.write(path.join(directory, 'ignored.txt'), 'Not Markdown.')
+  await Bun.write(path.join(directory, 'empty.md'), ' \n\t')
+  const {readmeText} = await writeReadme(project.args)
+  expect(readmeText).toContain([
+    '## development',
+    '### Benchmarks_v2',
+    'Some # text.',
+    '#### Measurements',
+    '~~~md\n# Not another H1\n~~~',
+    '### 10-changes',
+    '#### Before',
+    '##### Details',
+    '#### After',
+    '### concepts.v2',
+    'Introduction.',
+    '#### Gallery',
+    '##### Studio',
+    '### plain text notes',
+    'No headings here.',
+    '### setting up',
+  ].join('\n\n'))
+  expect(readmeText).not.toContain('Too deep.')
+  expect(readmeText).not.toContain('Not Markdown.')
+  expect(readmeText).not.toContain('### empty')
+  expect(readmeText).toContain('from ./docs/tldw')
+  await Bun.write(path.join(project.configDirectory, 'config.yml'), 'development: false')
+  const disabled = await writeReadme(project.args)
+  expect(disabled.readmeText).not.toContain('## development')
+})
+test('headed sections load keyed mini files from both roots once, without changing inline sections', async () => {
+  await using project = await makeProject()
+  const docs = path.join(project.projectDirectory, 'docs')
+  project.args.configDirectory = path.join(project.projectDirectory, 'fragments')
+  const key = 'extra[2]'
+  await Bun.write(path.join(docs, `${key}.md`), 'Root introduction.')
+  await Bun.write(path.join(project.args.configDirectory, `${key}.md`), 'More context.')
+  await Bun.write(path.join(docs, key, 'root.md'), '# Root only')
+  await Bun.write(path.join(project.args.configDirectory, key, 'extra.md'), 'Extra body.')
+  await Bun.write(path.join(docs, 'extra2/wrong.md'), 'Wrong key.')
+  await Bun.write(path.join(docs, 'description/ignored.md'), 'Not an inline source.')
+  const render = async () => {
+    const context = await project.getContext()
+    const readme = new ReadmeSection(context, [new NotesSection(context, key)])
+    await loadSections([readme])
+    return readme.render()
+  }
+  const output = await render()
+  expect(output).toContain('Root introduction.\n\nMore context.\n\n### Root only\n\n### extra\n\nExtra body.')
+  expect(output).not.toContain('Wrong key.')
+  expect(output).not.toContain('Not an inline source.')
+  project.args.configDirectory = docs
+  const overlapping = await render()
+  expect(overlapping.match(/^### Root only$/gmu)).toHaveLength(1)
 })
 test('Development exposes nested data instead of embedding Markdown headings', async () => {
   await using project = await makeProject({development: true}, {
@@ -758,9 +888,9 @@ test('Usage reads both content directories in order and deduplicates overlapping
     await loadSections([section])
     return section.collectContents().content
   }
-  expect(await collect()).toEqual(['Project notes.', '```ts\nconst unique = true\n```', 'Project example.', '```json\n42\n```'])
+  expect(await collect()).toEqual(['Project notes.', '```ts\nconst unique = true\n```', '```json\n42\n```', '# nested\n\nProject example.'])
   project.args.configDirectory = docs
-  expect(await collect()).toEqual(['Project notes.', 'Project example.'])
+  expect(await collect()).toEqual(['Project notes.', '# nested\n\nProject example.'])
 })
 test('document rendering omits empty nested headings', async () => {
   class NestedSection extends HeaderSection {

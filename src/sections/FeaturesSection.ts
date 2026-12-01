@@ -7,8 +7,8 @@ import {HeaderSection} from './base/HeaderSection.ts'
 export class FeaturesSection extends HeaderSection {
   readonly id = 'features'
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const config = this.context.config.features
     const features = markdownElements.flexibleList((config === false ? undefined : config.items) ?? this.context.pkg.features ?? [])
     return {

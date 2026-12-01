@@ -24,6 +24,7 @@ test('a full document renders from cached files without any project-folder reads
   const context = await project.getContext()
   const files = {
     'description.md': 'Loaded introduction.',
+    'notes/cache.md': '# Cached mini\n\nLoaded subsection.',
     'usage.md': 'Usage introduction.',
     'usage.ts': 'const usage = 1',
     'usage/extra.json': '{"usage":true}',
@@ -42,6 +43,7 @@ test('a full document renders from cached files without any project-folder reads
   await fs.remove(context.projectDirectory)
   const secondOutput: string = readme.render()
   expect(secondOutput).toBe(firstOutput)
+  expect(secondOutput).toContain('## notes\n\n### Cached mini\n\nLoaded subsection.')
   for (const text of ['Loaded introduction.', 'const usage = 1', '{"usage":true}', 'const example = 2', 'Example result notes.', 'The result will be:', '`enabled` | `false`', 'Loaded environment variable.', 'Custom loaded license.', 'readme generated with tldw v']) {
     expect(secondOutput).toContain(text)
   }
@@ -275,7 +277,12 @@ test('reloading active sections refreshes their cached Markdown without duplicat
   const section = new NotesSection(context)
   await loadSections([section])
   await Bun.write(file, 'After.')
+  const mini = path.join(context.args.configDirectory, 'notes/cache.md')
+  await Bun.write(mini, 'Fresh mini.')
   expect(section.render()).toBe('## notes\n\nBefore.')
+  await loadSections([section])
+  expect(section.render()).toBe('## notes\n\nAfter.\n\n### cache\n\nFresh mini.')
+  await fs.remove(mini)
   await loadSections([section])
   expect(section.render()).toBe('## notes\n\nAfter.')
 })

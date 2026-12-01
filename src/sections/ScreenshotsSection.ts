@@ -21,8 +21,8 @@ export class ScreenshotsSection extends HeaderSection {
   readonly id = 'screenshots'
   #screenshots: Array<Screenshot> = []
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     return {
       ...contents,
       content: [
@@ -47,7 +47,7 @@ export class ScreenshotsSection extends HeaderSection {
   private async loadScreenshots(): Promise<Array<Screenshot>> {
     const screenshots: Array<Screenshot> = []
     for (const contentDirectory of this.getContentDirectories()) {
-      const screenshotDirectory = path.join(contentDirectory, 'screenshots')
+      const screenshotDirectory = path.join(contentDirectory, this.key)
       const files = await globby(`**/*.{${supportedScreenshotExtensions.join(',')}}`, {
         absolute: true,
         caseSensitiveMatch: false,

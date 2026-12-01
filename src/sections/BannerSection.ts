@@ -35,7 +35,7 @@ export class BannerSection extends Section {
     }
     this.#banner = await renderSvg(this.context, svg, {
       alt: 'Banner',
-      file: path.join(this.context.args.configDirectory, 'banner.svg'),
+      file: path.join(this.context.args.configDirectory, `${this.key}.svg`),
     })
   }
 }

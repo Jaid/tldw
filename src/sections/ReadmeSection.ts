@@ -24,11 +24,12 @@ export class ReadmeSection extends HeaderSection {
   readonly #page = new PageSection(this.context)
   readonly #shields = new ShieldsSection(this.context)
 
-  constructor(context: Context, sections: ReadonlyArray<Section> = createSections(context)) {
-    super(context)
+  constructor(context: Context, sections: ReadonlyArray<Section> = createSections(context), key?: string) {
+    super(context, key)
     this.headerSections = sections.filter(section => section instanceof HeaderSection)
     this.inlineSections = [this.#page, this.#description, ...sections.filter(section => !(section instanceof HeaderSection))]
     this.children = [this.#banner, this.#comment, this.#shields, ...this.inlineSections, ...this.headerSections]
+    this.#comment.includeSourceAliases(sections)
   }
 
   override collectContents(): SectionContents {
@@ -38,30 +39,36 @@ export class ReadmeSection extends HeaderSection {
         return hasSectionContents(contents) ? section.renderContents(contents, 2) : null
       })
       .filter((content): content is string => content !== null)
+    const titles = new Set<string>
+    const keys = new Set<string>
     const entries = this.headerSections.filter(section => section.active).map(section => {
+      const title = section.getTitle()
+      if (titles.has(title)) {
+        throw new Error('README sections must have unique titles.')
+      }
+      if (keys.has(section.key)) {
+        throw new Error(`Duplicate README section key: ${section.key}`)
+      }
+      titles.add(title)
+      keys.add(section.key)
       const contents = normalizeSectionContentHeadings(section.collectContents(), 2)
-      return [section.getTitle(), {
+      return [title, {
         ...contents,
         priority: section.getPriority(),
       }] as const
     })
-    const titles = entries.map(([title]) => title)
-    const uniqueTitles = new Set(titles)
-    if (uniqueTitles.size !== titles.length) {
-      throw new Error('README sections must have unique titles.')
-    }
     return {
       content: inlineContent,
       sections: Object.fromEntries(entries.filter(([, contents]) => hasSectionContents(contents))),
     }
   }
 
-  override getMarkdownFiles(): Array<string> {
-    return []
+  protected override getDefaultTitle() {
+    return this.context.title
   }
 
-  override getTitle() {
-    return this.context.title
+  override getMarkdownFiles(): Array<string> {
+    return []
   }
 
   override render(): string {

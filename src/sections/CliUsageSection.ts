@@ -8,8 +8,8 @@ import {HeaderSection} from './base/HeaderSection.ts'
 export class CliUsageSection extends HeaderSection {
   readonly id = 'cliUsage'
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const {pkg} = this.context
     const config = this.context.config.cliUsage
     if (config === false) {
@@ -35,11 +35,11 @@ export class CliUsageSection extends HeaderSection {
     }
   }
 
-  override getPriority() {
-    return 130
+  protected override getDefaultTitle() {
+    return 'CLI usage'
   }
 
-  override getTitle() {
-    return 'CLI usage'
+  override getPriority() {
+    return 130
   }
 }

@@ -45,8 +45,8 @@ const installationCommandFactories = {
 export class InstallationSection extends HeaderSection {
   readonly id = 'installation'
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const commands = this.getCommands()
     const generated = commands.map(command => {
       const shield = renderBuiltinShield(command.header, this.context)

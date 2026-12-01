@@ -12,8 +12,8 @@ export class EnvironmentVariablesSection extends HeaderSection {
   readonly id = 'environmentVariables'
   #variables: Record<string, string> | null = null
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const variables = this.#variables
     const entries = Object.entries(sortRecord({
       ...this.context.config.environmentVariables === false ? {} : this.context.config.environmentVariables.values,

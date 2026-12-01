@@ -5,17 +5,11 @@ import MarkdownMap from 'markdown-map'
 
 import {sectionSchemas} from '../../config.schema.ts'
 import {readOptionalText} from '../../lib/helpers.ts'
-import {scanMarkdownLines} from '../../lib/markdownLines.ts'
+import {normalizeMarkdownHeadingDepth} from '../../lib/markdownLines.ts'
 
 export type SectionContents = NonNullable<ReturnType<MarkdownMap['get']>>
 /** Return false to omit the section from this and subsequent renders. */
 export type SectionLoadResult = boolean | void
-
-interface MarkdownHeading {
-  hashes: string
-  indent: string
-  lineIndex: number
-}
 
 export const hasSectionContents = (contents: SectionContents): boolean => {
   return contents.content?.some(content => content.trim().length > 0) || Object.values(contents.sections ?? {}).some(hasSectionContents)
@@ -23,41 +17,6 @@ export const hasSectionContents = (contents: SectionContents): boolean => {
 
 export const sortSectionsByPriority = <SectionType extends Section>(sections: ReadonlyArray<SectionType>): Array<SectionType> => {
   return sections.toSorted((sectionA, sectionB) => sectionB.getPriority() - sectionA.getPriority())
-}
-
-const normalizeMarkdownHeadingDepth = (markdown: string, targetDepth: number) => {
-  const lines = markdown.replaceAll(/\r\n?/gu, '\n').split('\n')
-  const headings: Array<MarkdownHeading> = []
-  for (const {index: lineIndex, line, fenced} of scanMarkdownLines(lines)) {
-    if (fenced) {
-      continue
-    }
-    const heading = /^(?<indent> {0,3})(?<hashes>#{1,6})[\t ].+/u.exec(line)?.groups
-    if (heading?.hashes) {
-      headings.push({
-        hashes: heading.hashes,
-        indent: heading.indent,
-        lineIndex,
-      })
-    }
-  }
-  if (!headings.length) {
-    return markdown
-  }
-  const minimumDepth = Math.min(...headings.map(heading => heading.hashes.length))
-  const maximumDepth = Math.max(...headings.map(heading => heading.hashes.length))
-  const depthOffset = targetDepth - minimumDepth
-  if (targetDepth < 1 || maximumDepth + depthOffset > 6) {
-    throw new TypeError(`Markdown heading hierarchy cannot fit below heading level ${targetDepth - 1}.`)
-  }
-  for (const heading of headings) {
-    const depth = heading.hashes.length + depthOffset
-    lines[heading.lineIndex] = lines[heading.lineIndex].replace(
-      `${heading.indent}${heading.hashes}`,
-      () => `${heading.indent}${'#'.repeat(depth)}`,
-    )
-  }
-  return lines.join('\n')
 }
 
 export const normalizeSectionContentHeadings = (contents: SectionContents, sectionDepth: number): SectionContents => {
@@ -75,10 +34,20 @@ export abstract class Section {
   readonly children: ReadonlyArray<Section> = []
   protected readonly context: Context
   abstract readonly id: string
+  readonly #customKey?: string
   #markdown: Array<string> = []
 
-  constructor(context: Context) {
+  constructor(context: Context, key?: string) {
+    if (key !== undefined && (key === '' || key.trim() !== key || key === '.' || key === '..' || /[\n\r/\\]/u.test(key))) {
+      throw new TypeError('A section key must be a nonempty name, not a path or a multiline heading.')
+    }
     this.context = context
+    this.#customKey = key
+  }
+
+  /** The instance name used for conventional files and headings. The class ID still selects its configuration. */
+  get key() {
+    return this.#customKey ?? this.id
   }
 
   collectContents(): SectionContents {
@@ -97,7 +66,7 @@ export abstract class Section {
   }
 
   getMarkdownFiles() {
-    return this.getContentDirectories().map(directory => path.join(directory, `${this.id}.md`))
+    return this.getContentDirectories().map(directory => path.join(directory, `${this.key}.md`))
   }
 
   /** Higher priorities render first among sibling sections; equal priorities retain registration order. */
@@ -125,8 +94,8 @@ export abstract class Section {
 
   renderContents(contents: SectionContents, startDepth = 1) {
     const normalizedContents = normalizeSectionContentHeadings(contents, startDepth - 1)
-    const markdown = new MarkdownMap({[this.id]: normalizedContents})
-    return markdown.renderSection(this.id, {
+    const markdown = new MarkdownMap({[this.key]: normalizedContents})
+    return markdown.renderSection(this.key, {
       header: false,
       startDepth,
     })

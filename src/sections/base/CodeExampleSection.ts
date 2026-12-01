@@ -9,8 +9,8 @@ import {HeaderSection} from './HeaderSection.ts'
 export abstract class CodeExampleSection extends HeaderSection {
   #code: Array<string> = []
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     return {
       ...contents,
       content: [...contents.content ?? [], ...this.#code],
@@ -18,7 +18,7 @@ export abstract class CodeExampleSection extends HeaderSection {
   }
 
   override async load(): Promise<SectionLoadResult> {
-    const stem = path.join(this.context.args.configDirectory, this.id)
+    const stem = path.join(this.context.args.configDirectory, this.key)
     const [, fragment] = await Promise.all([super.load?.(), readCodeFragment(stem)])
     this.#code = []
     if (fragment) {

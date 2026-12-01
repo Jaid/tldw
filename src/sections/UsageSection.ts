@@ -35,16 +35,13 @@ export class UsageSection extends HeaderSection {
   readonly id = 'usage'
   #files: Array<UsageFile> = []
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     return {
       ...contents,
       content: [
         ...contents.content ?? [],
         ...this.#files.flatMap(file => {
-          if (file.extension === 'md') {
-            return file.content
-          }
           return [
             fencen.block(file.content, {language: file.extension || undefined}),
             ...file.screenshot ? [file.screenshot] : [],
@@ -67,14 +64,15 @@ export class UsageSection extends HeaderSection {
   private async readFiles(): Promise<Array<UsageFile>> {
     const directories = this.getContentDirectories()
     const directFiles = directories.flatMap(directory => {
-      return supportedCodeExtensions.map(extension => path.join(directory, `usage.${extension}`))
+      return supportedCodeExtensions.map(extension => path.join(directory, `${this.key}.${extension}`))
     })
     const nestedFiles = await Promise.all(directories.map(async directory => {
-      const usageDirectory = path.join(directory, 'usage')
+      const usageDirectory = path.join(directory, this.key)
       const files = await globby('*.*', {
         absolute: true,
         caseSensitiveMatch: true,
         cwd: usageDirectory,
+        ignore: ['*.md'],
         onlyFiles: true,
       })
       return files

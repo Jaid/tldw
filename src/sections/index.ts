@@ -60,16 +60,17 @@ export const sectionClasses = [
 
 export type SectionId = InstanceType<typeof sectionClasses[number]>['id']
 
-export const createSections = (context: Context): Array<HeaderSection> => {
-  const builtins = sectionClasses.map(SectionClass => new SectionClass(context))
-  const builtinIds = new Set<string>(builtins.map(section => section.id))
+/** Register additional headed instances alongside the built-ins before applying file overrides by key. */
+export const createSections = (context: Context, additional: ReadonlyArray<HeaderSection> = []): Array<HeaderSection> => {
+  const sections = [...sectionClasses.map(SectionClass => new SectionClass(context)), ...additional]
+  const keys = new Set(sections.map(section => section.key))
   return [
-    ...builtins.map(section => {
-      const file = Object.hasOwn(context.config.sections, section.id) ? context.config.sections[section.id] : undefined
-      return file ? new FileSection(context, section.id, file, section) : section
+    ...sections.map(section => {
+      const file = Object.hasOwn(context.config.sections, section.key) ? context.config.sections[section.key] : undefined
+      return file ? new FileSection(context, section.id, file, section, section.key) : section
     }),
     ...Object.entries(context.config.sections)
-      .filter(([id]) => !builtinIds.has(id))
+      .filter(([id]) => !keys.has(id))
       .map(([id, file]) => new FileSection(context, id, file)),
   ]
 }

@@ -9,8 +9,8 @@ import {HeaderSection} from './base/HeaderSection.ts'
 export class TryInBrowserSection extends HeaderSection {
   readonly id = 'tryInBrowser'
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const {config, pkg} = this.context
     if (config.tryInBrowser === false || config.tryInBrowser === undefined && config.tldw.needsNodeRuntime) {
       return contents

@@ -12,8 +12,8 @@ export class LicenseSection extends HeaderSection {
   readonly id = 'license'
   #license: string | null = null
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const license = this.#license
     if (!license) {
       return contents

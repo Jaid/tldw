@@ -1,6 +1,6 @@
 import type {SectionContents} from './base/Section.ts'
 
-import {existsSync} from 'node:fs'
+import {statSync} from 'node:fs'
 
 import fencen from 'fencen'
 import flattenString from 'flatten-string'
@@ -16,8 +16,8 @@ interface DevelopmentScript {
 export class DevelopmentSection extends HeaderSection {
   readonly id = 'development'
 
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     return {
       ...contents,
       sections: Object.fromEntries(this.getScripts().map(({name, script}) => [name, {content: [fencen.block(script, {language: 'sh'})]}])),
@@ -73,6 +73,9 @@ export class DevelopmentSection extends HeaderSection {
 
   override isEnabled() {
     const {development} = this.context.config
-    return development === undefined ? this.getMarkdownFiles().some(file => existsSync(file)) : development !== false
+    if (development !== undefined) {
+      return development !== false
+    }
+    return this.getMarkdownFiles().some(file => statSync(file, {throwIfNoEntry: false})?.isFile()) || this.getMiniMarkdownFiles().length > 0
   }
 }

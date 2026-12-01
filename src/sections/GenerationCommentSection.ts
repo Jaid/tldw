@@ -2,14 +2,16 @@ import type {SectionContents, SectionLoadResult} from './base/Section.ts'
 
 import flattenString from 'flatten-string'
 import * as path from 'forward-slash-path'
-import {globby} from 'globby'
+import {convertPathToPattern, globby} from 'globby'
 
 import markdownElements from '#src/lib/markdownElements.ts'
 
 import {supportedCodeExtensions} from '../lib/helpers.ts'
+import {HeaderSection, miniMarkdownPattern} from './base/HeaderSection.ts'
 import {Section} from './base/Section.ts'
+import {FileSection} from './FileSection.ts'
 
-const directSourcePatterns = [
+const sourcePatterns = [
   '*.md',
   'config.yml',
   'config.ts',
@@ -21,8 +23,6 @@ const directSourcePatterns = [
     `result*.${extension}`,
     `usage.${extension}`,
   ]),
-] as const
-const nestedSourcePatterns = [
   'screenshots/**/*.*',
   'usage/*.*',
 ] as const
@@ -37,6 +37,7 @@ const formatSourceDirectory = (projectDirectory: string, directory: string) => {
 export class GenerationCommentSection extends Section {
   readonly id = 'generationComment'
   #sourceDirectories: Array<string> = []
+  readonly #sourcePatterns = new Set<string>(sourcePatterns)
 
   override collectContents(): SectionContents {
     const sourceDirectories = flattenString.with(' and ', this.#sourceDirectories)
@@ -46,6 +47,24 @@ export class GenerationCommentSection extends Section {
         `readme generated with tldw v${this.context.tldwVersion}${sourceSuffix}`,
         'github.com/Jaid/tldw',
       )] : [],
+    }
+  }
+
+  includeSourceAliases(sections: ReadonlyArray<Section>) {
+    for (const section of sections) {
+      const {id, key} = section
+      if (section instanceof HeaderSection && !(section instanceof FileSection)) {
+        this.#sourcePatterns.add(miniMarkdownPattern(key))
+      }
+      if (id === key) {
+        continue
+      }
+      const prefix = convertPathToPattern(key)
+      for (const pattern of sourcePatterns) {
+        if (pattern.startsWith(`${id}.`) || pattern.startsWith(`${id}/`)) {
+          this.#sourcePatterns.add(prefix + pattern.slice(id.length))
+        }
+      }
     }
   }
 
@@ -59,7 +78,7 @@ export class GenerationCommentSection extends Section {
   private async findSourceDirectories() {
     const directories: Array<string> = []
     for (const directory of this.getContentDirectories()) {
-      const files = await globby([...directSourcePatterns, ...nestedSourcePatterns], {
+      const files = await globby([...this.#sourcePatterns], {
         caseSensitiveMatch: true,
         cwd: directory,
         onlyFiles: true,

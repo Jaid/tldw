@@ -12,8 +12,8 @@ export interface PropertiesData {
 }
 
 export abstract class PropertiesSection extends HeaderSection {
-  override collectContents(): SectionContents {
-    const contents = super.collectContents()
+  protected override collectBody(): SectionContents {
+    const contents = super.collectBody()
     const properties = this.getProperties()
     if (!properties) {
       return contents

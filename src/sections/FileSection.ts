@@ -12,8 +12,8 @@ export class FileSection extends HeaderSection {
   readonly #file: string
   readonly #original: HeaderSection | undefined
 
-  constructor(context: Context, id: string, file: string, original?: HeaderSection) {
-    super(context)
+  constructor(context: Context, id: string, file: string, original?: HeaderSection, key?: string) {
+    super(context, key)
     this.id = id
     this.#file = path.resolve(context.args.configDirectory, file)
     this.#original = original
@@ -28,7 +28,8 @@ export class FileSection extends HeaderSection {
   }
 
   override getTitle() {
-    return this.#original?.getTitle() ?? super.getTitle()
+    const original = this.#original
+    return original && (this.key === original.key || this.key === this.id) ? original.getTitle() : super.getTitle()
   }
 
   override async load(): Promise<SectionLoadResult> {
