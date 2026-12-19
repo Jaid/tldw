@@ -32,23 +32,23 @@
     "build": "bundil",
     "check": "bun run lint && bun run typecheck && bun run test",
     "dev": "bun --watch src/cli.ts",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "bunx --bun eslint . --max-warnings 0",
     "preview": "bun scripts/preview.ts",
     "readme": "bun src/cli.ts",
     "start": "bun src/cli.ts",
     "test": "bun test ./test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun node_modules/typescript-native/bin/tsc --noEmit"
   },
   "dependencies": {
-    "clerc": "2.0.0-beta.5",
+    "clerc": "2.0.0-beta.6",
     "fencen": "0.1.0",
-    "filesize": "11.0.35",
+    "filesize": "11.0.37",
     "flatten-string": "0.2.0",
     "forward-slash-path": "0.3.0",
-    "globby": "16.2.4",
+    "globby": "17.0.0",
     "jiti": "2.7.0",
     "markdown-map": "0.3.0",
-    "serialize-javascript": "7.1.4",
+    "serialize-javascript": "7.1.5",
     "trim-around": "0.1.0",
     "vectorize-terminal": "0.1.0",
     "yaml": "2.9.1",
@@ -57,18 +57,20 @@
   },
   "devDependencies": {
     "bundil": "0.1.0",
-    "eslint": "10.16.0",
-    "eslint-config-jaid": "37.1.0",
+    "eslint": "10.17.0",
+    "eslint-config-jaid": "39.0.1",
     "fs-extra": "11.4.1",
     "github-markdown-css": "5.9.0",
     "tsconfig-jaid-bun": "16.0.0",
     "typescript": "npm:typescript-classic@6.0.4",
-    "@types/bun": "1.4.5",
+    "typescript-native": "npm:typescript@7.1.2",
+    "@types/bun": "1.5.0",
     "@types/fs-extra": "11.0.4"
   },
   "files": [
     "src",
     "license.txt",
     "readme.md"
-  ]
+  ],
+  "packageManager": "bun@1.5.0"
 }

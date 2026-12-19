@@ -41,8 +41,10 @@ const mergeConfig = (base: unknown, override: unknown): unknown => {
   if (!isRecord(base) || !isRecord(override)) {
     return override
   }
-  const keys = new Set([...Object.keys(base), ...Object.keys(override)])
-  return Object.fromEntries([...keys].map(key => [key, mergeConfig(
+  return Object.fromEntries(Object.keys({
+    ...base,
+    ...override,
+  }).map(key => [key, mergeConfig(
     Object.hasOwn(base, key) ? base[key] : undefined,
     Object.hasOwn(override, key) ? override[key] : undefined,
   )]))

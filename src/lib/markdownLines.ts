@@ -1,7 +1,7 @@
 export function *scanMarkdownLines(lines: ReadonlyArray<string>) {
   let fence: string | undefined
   for (const [index, line] of lines.entries()) {
-    const marker = /^ {0,3}(?<marker>`{3,}|~{3,})(?<rest>.*)$/u.exec(line)?.groups
+    const marker = /^ {0,3}(?<marker>`{3,}(?!`)|~{3,}(?!~))(?<rest>.*)$/u.exec(line)?.groups
     let fenced = fence !== undefined
     if (marker) {
       if (fence) {
