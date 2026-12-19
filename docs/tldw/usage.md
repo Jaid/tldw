@@ -49,7 +49,7 @@ sections:
   sampleConfig: ./examples/settings.json
 ```
 
-TypeScript configuration must default-export an object. Imports and top-level `await` may be used to assemble it. Configuration modules execute project code, so only generate documentation for projects whose configuration you trust.
+TypeScript configuration must default-export an object. It runs as a Bun module that is loaded afresh for every generation, so imports, top-level `await` and Bun APIs may be used to assemble it. Configuration modules execute project code, so only generate documentation for projects whose configuration you trust.
 
 ```ts
 import type {Config} from 'tldw'

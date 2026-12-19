@@ -3,7 +3,6 @@ import type {ResolvedConfig} from '../config.schema.ts'
 import {existsSync} from 'node:fs'
 
 import * as path from 'forward-slash-path'
-import {createJiti} from 'jiti'
 import zod from 'zod'
 
 import configSchema from '../config.schema.ts'
@@ -63,25 +62,27 @@ const readYamlConfig = async (file: string): Promise<unknown> => {
     throw new Error(`Failed to parse tldw configuration from ${file}: ${Error.isError(error) ? error.message : String(error)}`, {cause: error})
   }
 }
+const describeLoadError = (error: unknown) => {
+  if (error instanceof BuildMessage && error.position) {
+    const {file, line, column} = error.position
+    return `${error.message} at ${path.normalize(file)}:${line}:${column}`
+  }
+  return Error.isError(error) ? error.message : String(error)
+}
 const readTypeScriptConfig = async (file: string): Promise<unknown> => {
   if (!existsSync(file)) {
     return {}
   }
-  // Repeated generations must also pick up edits to modules imported by config.ts.
-  const jiti = createJiti(import.meta.url, {
-    fsCache: false,
-    moduleCache: false,
-    tryNative: false,
-    interopDefault: false,
-  })
+  // A fresh graph evaluates config.ts and its imports again, so repeated generations pick up their edits.
+  using graph = new Bun.ModuleGraph
   try {
-    const module = await jiti.import<{default?: unknown}>(file)
+    const module = await graph.import<{default?: unknown}>(file)
     if (!Object.hasOwn(module, 'default')) {
       throw new TypeError('config.ts must default-export a configuration object.')
     }
     return module.default
   } catch (error) {
-    throw new Error(`Failed to load tldw configuration from ${file}: ${Error.isError(error) ? error.message : String(error)}`, {cause: error})
+    throw new Error(`Failed to load tldw configuration from ${file}: ${describeLoadError(error)}`, {cause: error})
   }
 }
 

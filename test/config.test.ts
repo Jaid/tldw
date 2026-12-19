@@ -114,12 +114,13 @@ test('missing config files use defaults without creating files', async () => {
   })
   expect(existsSync(project.configDirectory)).toBeFalse()
 })
-test('config.ts supports sibling TypeScript imports and top-level await', async () => {
+test('config.ts runs as a Bun module with sibling imports and top-level await', async () => {
   await using project = await makeProject()
   await Bun.write(path.join(project.configDirectory, 'settings.ts'), "export const production = 'production' as const\n")
+  await Bun.write(path.join(project.configDirectory, 'title.txt'), 'TypeScript configuration')
   await Bun.write(path.join(project.configDirectory, 'config.ts'), [
     "import {production} from './settings.ts'",
-    'const title: string = await Promise.resolve("TypeScript configuration")',
+    'const title: string = await Bun.file(import.meta.dir + "/title.txt").text()',
     'export default {banner: {text: title}, installation: {type: production}, development: false}',
   ].join('\n'))
   const config = await project.read()
@@ -241,10 +242,13 @@ test('invalid TypeScript default exports are rejected with the source filename',
   await Bun.write(path.join(project.configDirectory, 'config.ts'), 'export default {unknownOption: true}')
   await expect(project.read()).rejects.toThrow('config.ts')
 })
-test('TypeScript import errors are not treated as absent configuration', async () => {
+test('TypeScript import and syntax errors are not treated as absent configuration', async () => {
   await using project = await makeProject()
-  await Bun.write(path.join(project.configDirectory, 'config.ts'), "import missing from './not-here.ts'\nexport default missing")
+  const configFile = path.join(project.configDirectory, 'config.ts')
+  await Bun.write(configFile, "import missing from './not-here.ts'\nexport default missing")
   await expect(project.read()).rejects.toThrow('Failed to load tldw configuration')
+  await Bun.write(configFile, 'export default {\n  installation: ,\n}')
+  await expect(project.read()).rejects.toThrow(/config\.ts:2:\d+$/u)
 })
 test('config.ts requires a default export', async () => {
   await using project = await makeProject()
