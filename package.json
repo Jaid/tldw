@@ -14,11 +14,11 @@
   ],
   "author": "Jaid <jaid.jsx@gmail.com> (https://github.com/Jaid)",
   "homepage": "https://github.com/Jaid/tldw",
-  "funding": "https://github.com/sponsors/jaid",
+  "funding": "https://github.com/sponsors/Jaid",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git@github.com:Jaid/tldw.git"
+    "url": "git+https://github.com/Jaid/tldw.git"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -29,7 +29,7 @@
     "#root/*": "./*"
   },
   "scripts": {
-    "build": "bundil",
+    "build": "bun run readme && bundil",
     "check": "bun run lint && bun run typecheck && bun run test",
     "dev": "bun --watch src/cli.ts",
     "lint": "bunx --bun eslint . --max-warnings 0",
@@ -52,8 +52,7 @@
     "trim-around": "0.1.0",
     "vectorize-terminal": "0.1.0",
     "yaml": "2.9.1",
-    "zod": "4.6.7",
-    "@types/serialize-javascript": "5.0.4"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "bundil": "0.1.0",
@@ -65,12 +64,8 @@
     "typescript": "npm:typescript-classic@6.0.4",
     "typescript-native": "npm:typescript@7.1.2",
     "@types/bun": "1.5.0",
-    "@types/fs-extra": "11.0.4"
+    "@types/fs-extra": "11.0.4",
+    "@types/serialize-javascript": "5.0.4"
   },
-  "files": [
-    "src",
-    "license.txt",
-    "readme.md"
-  ],
   "packageManager": "bun@1.5.0"
 }

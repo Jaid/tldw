@@ -5,7 +5,6 @@
     "": {
       "name": "tldw",
       "dependencies": {
-        "@types/serialize-javascript": "5.0.4",
         "clerc": "2.0.0-beta.6",
         "fencen": "0.1.0",
         "filesize": "11.0.37",
@@ -23,6 +22,7 @@
       "devDependencies": {
         "@types/bun": "1.5.0",
         "@types/fs-extra": "11.0.4",
+        "@types/serialize-javascript": "5.0.4",
         "bundil": "0.1.0",
         "eslint": "10.17.0",
         "eslint-config-jaid": "39.0.1",
