@@ -4,9 +4,8 @@ import flattenString from 'flatten-string'
 import * as path from 'forward-slash-path'
 import {convertPathToPattern, globby} from 'globby'
 
-import markdownElements from '#src/lib/markdownElements.ts'
-
-import {supportedCodeExtensions} from '../lib/helpers.ts'
+import {staysInside, supportedCodeExtensions} from '../lib/helpers.ts'
+import markdownElements from '../lib/markdownElements.ts'
 import {HeaderSection, miniMarkdownPattern} from './base/HeaderSection.ts'
 import {Section} from './base/Section.ts'
 import {FileSection} from './FileSection.ts'
@@ -92,10 +91,7 @@ export class GenerationCommentSection extends Section {
       if (!await Bun.file(absoluteFile).exists()) {
         continue
       }
-      const contentDirectory = this.getContentDirectories().findLast(directory => {
-        const relative = path.relative(directory, absoluteFile)
-        return relative !== '..' && !relative.startsWith('../') && !path.isAbsolute(relative)
-      })
+      const contentDirectory = this.getContentDirectories().findLast(directory => staysInside(path.relative(directory, absoluteFile)))
       const directory = formatSourceDirectory(this.context.projectDirectory, contentDirectory ?? path.dirname(absoluteFile))
       if (!directories.includes(directory)) {
         directories.push(directory)

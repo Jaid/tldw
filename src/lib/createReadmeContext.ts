@@ -4,7 +4,7 @@ import * as path from 'forward-slash-path'
 
 import metadata from '#root/package.json' with {type: 'json'}
 
-import {getFundingLink, getRepositoryUrl, parseGitHubSlug} from './helpers.ts'
+import {encodePath, getFundingLink, getRepositoryUrl, parseGitHubSlug, staysInside} from './helpers.ts'
 import readConfig from './readConfig.ts'
 import readPkg from './readPkg.ts'
 
@@ -17,16 +17,16 @@ export const createReadmeContext = async (input: CliArgsInput = {}, cwd = proces
     outputFile: path.resolve(cwd, input.outputFile ?? 'readme.md'),
     packageFile,
   }
-  const [pkg, config, licenseExists] = await Promise.all([
-    readPkg(packageFile),
-    readConfig(args.configDirectory, projectDirectory),
-    Bun.file(args.licenseFile).exists(),
-  ])
+  const {pkg, config, licenseExists} = await Promise.allKeyed({
+    pkg: readPkg(packageFile),
+    config: readConfig(args.configDirectory, projectDirectory),
+    licenseExists: Bun.file(args.licenseFile).exists(),
+  })
   const repositoryUrl = getRepositoryUrl(pkg.repository)
   const slug = repositoryUrl ? parseGitHubSlug(repositoryUrl) : null
   const packageDirectory = typeof pkg.repository === 'object' ? pkg.repository.directory ?? '' : ''
   const relativeLicenseFile = path.join(packageDirectory, path.relative(projectDirectory, args.licenseFile))
-  const licenseUrl = slug && licenseExists && relativeLicenseFile !== '..' && !relativeLicenseFile.startsWith('../') && !path.isAbsolute(relativeLicenseFile) ? `https://github.com/${slug}/raw/HEAD/${relativeLicenseFile.split('/').map(part => encodeURIComponent(part)).join('/')}` : null
+  const licenseUrl = slug && licenseExists && staysInside(relativeLicenseFile) ? `https://github.com/${slug}/raw/HEAD/${encodePath(relativeLicenseFile)}` : null
   return {
     args,
     config,

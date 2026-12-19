@@ -1,4 +1,4 @@
-import type {TypedOption} from '#src/config.schema.ts'
+import type {TypedOption} from '../config.schema.ts'
 import type MarkdownMap from 'markdown-map'
 
 import fencen from 'fencen'

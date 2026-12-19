@@ -1,8 +1,7 @@
-import type {OptionsEntries} from '#src/lib/markdownElements.ts'
+import type {OptionsEntries} from '../../lib/markdownElements.ts'
 import type {SectionContents} from './Section.ts'
 
-import markdownElements from '#src/lib/markdownElements.ts'
-
+import markdownElements from '../../lib/markdownElements.ts'
 import {HeaderSection} from './HeaderSection.ts'
 
 export interface PropertiesData {

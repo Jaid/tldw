@@ -3,9 +3,8 @@ import type {SectionContents, SectionLoadResult} from './base/Section.ts'
 import fencen from 'fencen'
 import flattenString from 'flatten-string'
 
-import markdownElements from '#src/lib/markdownElements.ts'
-
 import {readOptionalText} from '../lib/helpers.ts'
+import markdownElements from '../lib/markdownElements.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 
 export class LicenseSection extends HeaderSection {

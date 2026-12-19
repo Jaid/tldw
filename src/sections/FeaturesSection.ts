@@ -1,7 +1,6 @@
 import type {SectionContents} from './base/Section.ts'
 
-import markdownElements from '#src/lib/markdownElements.ts'
-
+import markdownElements from '../lib/markdownElements.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 
 export class FeaturesSection extends HeaderSection {

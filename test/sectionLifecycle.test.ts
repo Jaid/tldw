@@ -1,18 +1,19 @@
-import type {Context} from '../src/lib/types.ts'
-import type {SectionContents, SectionLoadResult} from '../src/sections/base/Section.ts'
+import type {Context} from '#src/lib/types.ts'
+import type {SectionContents, SectionLoadResult} from '#src/sections/base/Section.ts'
 
 import {expect, test} from 'bun:test'
 
 import * as path from 'forward-slash-path'
 import fs from 'fs-extra'
 
-import {HeaderSection} from '../src/sections/base/HeaderSection.ts'
-import {Section} from '../src/sections/base/Section.ts'
-import {ExampleSection} from '../src/sections/ExampleSection.ts'
-import {loadSections} from '../src/sections/loadSections.ts'
-import {NotesSection} from '../src/sections/NotesSection.ts'
-import {ReadmeSection} from '../src/sections/ReadmeSection.ts'
-import {UsageSection} from '../src/sections/UsageSection.ts'
+import {HeaderSection} from '#src/sections/base/HeaderSection.ts'
+import {Section} from '#src/sections/base/Section.ts'
+import {ExampleSection} from '#src/sections/ExampleSection.ts'
+import {loadSections} from '#src/sections/loadSections.ts'
+import {NotesSection} from '#src/sections/NotesSection.ts'
+import {ReadmeSection} from '#src/sections/ReadmeSection.ts'
+import {UsageSection} from '#src/sections/UsageSection.ts'
+
 import {makeProject} from './project.ts'
 
 test('a full document renders from cached files without any project-folder reads', async () => {

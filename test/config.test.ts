@@ -1,17 +1,18 @@
-import type {Config} from '../src/config.schema.ts'
-import type {SectionLoadResult} from '../src/sections/base/Section.ts'
+import type {Config} from '#src/config.schema.ts'
+import type {SectionLoadResult} from '#src/sections/base/Section.ts'
 
 import {expect, test} from 'bun:test'
 import {existsSync} from 'node:fs'
 
 import * as path from 'forward-slash-path'
 
-import configSchema, {sectionSchemas} from '../src/config.schema.ts'
-import {writeReadme} from '../src/index.ts'
-import {DevelopmentSection} from '../src/sections/DevelopmentSection.ts'
-import {ExampleSection} from '../src/sections/ExampleSection.ts'
-import {loadSections} from '../src/sections/loadSections.ts'
-import {ReadmeSection} from '../src/sections/ReadmeSection.ts'
+import configSchema, {sectionSchemas} from '#src/config.schema.ts'
+import {writeReadme} from '#src/index.ts'
+import {DevelopmentSection} from '#src/sections/DevelopmentSection.ts'
+import {ExampleSection} from '#src/sections/ExampleSection.ts'
+import {loadSections} from '#src/sections/loadSections.ts'
+import {ReadmeSection} from '#src/sections/ReadmeSection.ts'
+
 import {makeProject} from './project.ts'
 
 test('schema defaults and boolean shorthand produce section-scoped options', () => {

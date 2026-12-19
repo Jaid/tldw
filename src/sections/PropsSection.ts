@@ -1,8 +1,7 @@
-import type {OptionsEntries} from '#src/lib/markdownElements.ts'
+import type {OptionsEntries} from '../lib/markdownElements.ts'
 import type {PropertiesData} from './base/PropertiesSection.ts'
 
-import sortProps from '#src/lib/sortProps.ts'
-
+import sortProps from '../lib/sortProps.ts'
 import {PropertiesSection} from './base/PropertiesSection.ts'
 
 export class PropsSection extends PropertiesSection {

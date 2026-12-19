@@ -1,12 +1,11 @@
 import type {CustomShieldDefinition} from './types.ts'
 
+import {encodePath} from './helpers.ts'
+
 const defaultBaseUrl = 'https://shieldcn.dev'
 const imageExtensions = ['.gif', '.png', '.svg']
 const escapeShieldPart = (input: string) => {
   return input.replaceAll('-', '--').replaceAll('_', '__')
-}
-const encodePath = (input: string) => {
-  return input.split('/').map(part => encodeURIComponent(part)).join('/')
 }
 const hasImageExtension = (input: string) => {
   return imageExtensions.some(extension => input.endsWith(extension))

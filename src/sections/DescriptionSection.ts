@@ -2,9 +2,8 @@ import type {SectionContents} from './base/Section.ts'
 
 import flattenString from 'flatten-string'
 
-import markdownElements from '#src/lib/markdownElements.ts'
-
 import {getLinkHost} from '../lib/helpers.ts'
+import markdownElements from '../lib/markdownElements.ts'
 import {Section} from './base/Section.ts'
 
 export class DescriptionSection extends Section {

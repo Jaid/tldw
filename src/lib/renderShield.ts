@@ -1,11 +1,14 @@
 import type {ConfiguredShield, Context} from './types.ts'
 
 import generateShield from './generateShield.ts'
-import {isExcludedShield} from './helpers.ts'
 
 export type ShieldRenderContext = Pick<Context, 'config' | 'fundingLink' | 'licenseUrl' | 'pkg' | 'slug' | 'tag'>
 const splitPath = (path: string) => {
   return path.split('/')
+}
+const isExcluded = (context: ShieldRenderContext, id: string) => {
+  const normalizedId = id.trim().toLowerCase()
+  return context.config.shields !== false && context.config.shields.exclude.some(excludedId => excludedId.toLowerCase() === normalizedId)
 }
 const requireGitHubSlug = (context: ShieldRenderContext, type: string) => {
   if (!context.slug) {
@@ -15,7 +18,7 @@ const requireGitHubSlug = (context: ShieldRenderContext, type: string) => {
 }
 
 export const renderBuiltinShield = (type: string, context: ShieldRenderContext) => {
-  if (isExcludedShield(context.config.shields === false ? [] : context.config.shields.exclude, type)) {
+  if (isExcluded(context, type)) {
     return ''
   }
   if (type === 'bun') {
@@ -232,7 +235,7 @@ export const renderConfiguredShield = (definition: ConfiguredShield, context: Sh
   if (typeof definition === 'string') {
     return renderBuiltinShield(definition, context)
   }
-  if (definition.id && isExcludedShield(context.config.shields === false ? [] : context.config.shields.exclude, definition.id)) {
+  if (definition.id && isExcluded(context, definition.id)) {
     return ''
   }
   return generateShield(definition)

@@ -15,8 +15,16 @@ export interface CodeFragment {
   extension: SupportedCodeExtension
 }
 
+export const encodePath = (input: string) => {
+  return input.split('/').map(part => encodeURIComponent(part)).join('/')
+}
+
+export const staysInside = (relativePath: string) => {
+  return relativePath !== '..' && !relativePath.startsWith('../') && !path.isAbsolute(relativePath)
+}
+
 export const getMarkdownFileSource = (projectDirectory: string, file: string) => {
-  return path.relative(projectDirectory, file).split('/').map(part => encodeURIComponent(part)).join('/')
+  return encodePath(path.relative(projectDirectory, file))
 }
 const getSvgDisplaySize = (svg: string, maxWidth?: false | number) => {
   if (typeof maxWidth !== 'number') {
@@ -76,10 +84,7 @@ const getAutomaticTerminalPrompt = (context: Context, scriptFile: string) => {
     path.resolve(context.projectDirectory, 'docs'),
     path.resolve(context.args.configDirectory),
   ])].toSorted((directoryA, directoryB) => directoryB.length - directoryA.length)
-  const contentDirectory = contentDirectories.find(directory => {
-    const relative = path.relative(directory, scriptFile)
-    return relative !== '..' && !relative.startsWith('../') && !path.isAbsolute(relative)
-  })
+  const contentDirectory = contentDirectories.find(directory => staysInside(path.relative(directory, scriptFile)))
   const relativeFile = path.relative(contentDirectory ?? path.dirname(scriptFile), scriptFile)
   return `\u{1B}[32m> \u{1B}[0mbun \u{1B}[34m./${relativeFile}\u{1B}[0m`
 }
@@ -139,11 +144,6 @@ export const readCodeFragment = async (stem: string): Promise<CodeFragment | nul
     }
   }
   return null
-}
-
-export const isExcludedShield = (excludedShields: ReadonlyArray<string>, shieldId: string) => {
-  const normalizedShieldId = shieldId.trim().toLowerCase()
-  return excludedShields.some(excludedShield => excludedShield.toLowerCase() === normalizedShieldId)
 }
 
 export const sortRecord = <Type>(input: Record<string, Type>) => {
