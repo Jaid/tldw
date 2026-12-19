@@ -36,7 +36,7 @@ export const createReadmeContext = async (input: Partial<CliArgs> = {}, cwd = pr
     projectDirectory,
     slug,
     tag: `v${pkg.version}`,
-    title: pkg.displayName || pkg.title || pkg.domain || pkg.name,
+    title: pkg.displayName || pkg.name,
     tldwVersion: metadata.version,
   }
 }

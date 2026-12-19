@@ -4,7 +4,6 @@
   "version": "9.8.7",
   "type": "module",
   "description": "A deliberately comprehensive fixture that exercises most tldw features at once.",
-  "domain": "large-fixture.example",
   "funding": "https://github.com/sponsors/Jaid",
   "license": "MIT",
   "repository": {

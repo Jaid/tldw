@@ -17,7 +17,7 @@ export class DescriptionSection extends Section {
     if (config === false) {
       return {}
     }
-    const link = config.link ?? (pkg.domain ? `https://${pkg.domain}` : null)
+    const {link} = config
     const introduction = flattenString.paragraphs(
       pkg.description,
       config.personal && markdownElements.note(

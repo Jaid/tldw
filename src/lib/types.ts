@@ -27,15 +27,12 @@ export interface PackageData {
   bin?: Record<string, string> | string
   description?: string
   displayName?: string
-  domain?: string
   features?: Array<FlexibleListItem>
   funding?: PackageFunding
   license?: string
   name: string
   repository?: PackageRepositoryObject | string
   scripts?: Record<string, string>
-  title?: string
-  type?: string
   version: string
 }
 
