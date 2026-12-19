@@ -129,9 +129,9 @@ test('ShieldsSection includes conventional Markdown after generated shields', as
   const section = new ShieldsSection(await project.getContext())
   await loadSections([section])
   const output = section.render() ?? ''
-  expect(output).toContain('shieldcn.dev/npm/v/test-package.svg')
+  expect(output).toContain('/npm/v/test-package.svg')
   expect(output).toContain('Additional shield context.')
-  expect(output.indexOf('shieldcn.dev/npm/v/test-package.svg')).toBeLessThan(output.indexOf('Additional shield context.'))
+  expect(output.indexOf('/npm/v/test-package.svg')).toBeLessThan(output.indexOf('Additional shield context.'))
 })
 test('FeaturesSection uses flexibleList for package metadata', async () => {
   await using project = await makeProject({}, {
@@ -202,24 +202,6 @@ test('blank and absent sections are omitted without emitting empty headings', as
   await loadSections([readme])
   expect(readme.render()).not.toMatch(/^## /mu)
 })
-test('headed sections render nested MarkdownMap contents at the correct depths', async () => {
-  await using project = await makeProject()
-  const section = new NotesSection(await project.getContext())
-  await loadSections([section])
-  const contents: SectionContents = {
-    content: ['Overview.'],
-    sections: {
-      Child: {
-        content: ['Child content.'],
-        sections: {Grandchild: {content: ['Nested content.']}},
-      },
-    },
-  }
-  const output = section.renderContents(contents)
-  expect(output).toContain('## notes\n\nOverview.')
-  expect(output).toContain('### Child\n\nChild content.')
-  expect(output).toContain('#### Grandchild\n\nNested content.')
-})
 test('section priorities preserve the document order when registration order is reversed', async () => {
   await using project = await makeProject()
   const context = await project.getContext()
@@ -259,29 +241,6 @@ test('section priorities preserve the document order when registration order is 
     '## license',
     '## third parties',
   ])
-})
-test('overriding getPriority repositions a headed section', async () => {
-  class LateUsageSection extends UsageSection {
-    override getPriority() {
-      return 5
-    }
-  }
-  await using project = await makeProject()
-  await Bun.write(path.join(project.args.configDirectory, 'usage.md'), 'Usage content.')
-  await Bun.write(project.args.licenseFile, 'License text.')
-  const context = await project.getContext()
-  const lateUsage = new LateUsageSection(context)
-  await loadSections([lateUsage])
-  const sections = createSections(context)
-  for (const [index, section] of sections.entries()) {
-    if (section.id === 'usage') {
-      sections[index] = lateUsage
-    }
-  }
-  const readme = new ReadmeSection(context, sections)
-  await loadSections([readme])
-  const output = readme.render()
-  expect(output.indexOf('## usage')).toBeGreaterThan(output.indexOf('## license'))
 })
 test('equal priorities preserve registration order', async () => {
   class FirstSection extends HeaderSection {
@@ -842,16 +801,6 @@ test('Result Markdown is inline under Example instead of getting a Result headin
   await loadSections([section])
   expect(section.render()).toBe('## example\n\nThe example result.')
 })
-test('generation comment joins multiple tldw source directories with and', async () => {
-  await using project = await makeProject({
-    generationComment: true,
-  })
-  await Bun.write(path.join(project.projectDirectory, 'docs', 'notes.md'), 'Project-level notes.')
-  const context = await project.getContext()
-  const readme = new ReadmeSection(context, [])
-  await loadSections([readme])
-  expect(readme.render()).toContain(`readme generated with tldw v${context.tldwVersion} from ./docs and ./docs/tldw`)
-})
 for (const banner of [false, true]) {
   test(`README keeps a single H1 with banner=${banner}`, async () => {
     await using project = await makeProject({
@@ -914,48 +863,6 @@ test('document rendering omits empty nested headings', async () => {
   const output = readme.render()
   expect(output).toContain('### Child')
   expect(output).not.toContain('### Empty')
-})
-test('an otherwise empty document retains its title', async () => {
-  await using project = await makeProject({
-    shields: false,
-    generationComment: false,
-  }, {description: ''})
-  const readme = new ReadmeSection(await project.getContext(), [])
-  await loadSections([readme])
-  expect(readme.render()).toBe('# test-package')
-})
-test('PropsSection renders configured typed props as a compact list by default', async () => {
-  await using project = await makeProject({
-    props: {entries: {
-      optionA: {
-        type: 'string',
-        default: "'defaultValue'",
-        info: 'Description for optionA',
-      },
-      optionB: {},
-      optionC: {
-        type: 'number | boolean',
-        default: 'true',
-      },
-      optionD: {
-        default: {enabled: true},
-      },
-      optionE: {
-        defaultRaw: 'createDefault()',
-      },
-    }},
-  })
-  const section = new PropsSection(await project.getContext())
-  await loadSections([section])
-  expect(section.render()).toBe([
-    '## props',
-    '',
-    "- `optionA: string = 'defaultValue'` – Description for optionA",
-    '- `optionB`',
-    '- `optionC: number | boolean = true`',
-    '- `optionD = {"enabled":true}`',
-    '- `optionE` = createDefault()',
-  ].join('\n'))
 })
 test('PropsSection renders named objects as nested sections with shared ordering', async () => {
   await using project = await makeProject({

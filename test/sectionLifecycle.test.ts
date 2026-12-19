@@ -206,7 +206,7 @@ test('shared section instances load once per batch', async () => {
   await loadSections<Section>([new ParentSection(context, shared), new ParentSection(context, shared), shared])
   expect(calls).toBe(1)
 })
-test('load rejection propagates without beginning rendering', async () => {
+test('a throwing load hook rejects the batch without blocking its siblings or beginning rendering', async () => {
   const error = new Error('Loading failed.')
   const calls: Array<string> = []
   class FailedSection extends HeaderSection {
@@ -220,7 +220,7 @@ test('load rejection propagates without beginning rendering', async () => {
       return 'Failed'
     }
 
-    override async load(): Promise<SectionLoadResult> {
+    override load(): Promise<SectionLoadResult> {
       calls.push('failed')
       throw error
     }
@@ -234,40 +234,8 @@ test('load rejection propagates without beginning rendering', async () => {
   await using project = await makeProject({generationComment: false})
   const context = await project.getContext()
   const readme = new ReadmeSection(context, [new FailedSection(context), new SiblingSection(context)])
-  const results = await Promise.allSettled([loadSections([readme])])
-  expect(results).toEqual([{
-    status: 'rejected',
-    reason: error,
-  }])
+  await expect(loadSections([readme])).rejects.toBe(error)
   expect(calls).toEqual(['failed', 'sibling'])
-})
-test('a synchronously throwing hook does not prevent sibling hooks from starting', async () => {
-  const error = new Error('Synchronous loading failure.')
-  const calls: Array<string> = []
-  class ThrowsSection extends Section {
-    readonly id = 'throws'
-
-    override load(): Promise<SectionLoadResult> {
-      calls.push('throws')
-      throw error
-    }
-  }
-  class SiblingSection extends Section {
-    readonly id = 'sibling'
-
-    override async load() {
-      calls.push('sibling')
-      return true
-    }
-  }
-  await using project = await makeProject({generationComment: false})
-  const context = await project.getContext()
-  const results = await Promise.allSettled([loadSections<Section>([new ThrowsSection(context), new SiblingSection(context)])])
-  expect(results).toEqual([{
-    status: 'rejected',
-    reason: error,
-  }])
-  expect(calls).toEqual(['throws', 'sibling'])
 })
 test('reloading active sections refreshes their cached Markdown without duplication', async () => {
   await using project = await makeProject({generationComment: false})

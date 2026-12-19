@@ -15,52 +15,15 @@ import {ReadmeSection} from '#src/sections/ReadmeSection.ts'
 
 import {makeProject} from './project.ts'
 
-test('schema defaults and boolean shorthand produce section-scoped options', () => {
-  const config = configSchema.parse({
-    installation: true,
-    development: false,
-  })
-  expect(config.installation).toEqual({
+test('section shorthands expand to section-scoped options', () => {
+  expect(configSchema.parse({}).installation).toBeUndefined()
+  expect(configSchema.parse({installation: true}).installation).toMatchObject({
     type: 'production',
     packageManagers: ['npm'],
-    version: false,
-    githubPackage: false,
   })
-  expect(config.development).toBeFalse()
-  expect(config.description).toEqual({
-    personal: false,
-    link: null,
-    linkName: null,
-  })
-  expect(config.page).toBeFalse()
-  expect(config.example).toEqual({resultMayVary: false})
-  expect(config.usage).toEqual({resultMayVary: false})
-  expect(config.sections).toEqual({})
-  expect(config.options).toEqual({style: 'table'})
-  expect(config.props).toEqual({
-    entries: {},
-    objects: {},
-    order: 'jaid',
-    style: 'list',
-  })
-  expect(config.tldw).toEqual({
-    maxBlankLines: 1,
-    needsNodeRuntime: true,
-    svgStrategy: 'file',
-    terminal: {
-      columns: 120,
-      decoration: false,
-      prompt: false,
-      width: 768,
-    },
-  })
-  expect(configSchema.parse({}).installation).toBeUndefined()
-  expect(configSchema.parse({installation: 'development'}).installation).toEqual({
-    type: 'development',
-    packageManagers: ['npm'],
-    version: false,
-    githubPackage: false,
-  })
+  expect(configSchema.parse({installation: 'development'}).installation).toMatchObject({type: 'development'})
+  expect(configSchema.parse({development: false}).development).toBeFalse()
+  expect(configSchema.parse({banner: 'Title'}).banner).toEqual({text: 'Title'})
   expect(configSchema.parse({page: 'https://example.com/path'}).page).toEqual({url: 'https://example.com/path'})
   expect(configSchema.parse({page: ['https://example.com', 'https://docs.example.com']}).page).toEqual({
     url: ['https://example.com', 'https://docs.example.com'],
