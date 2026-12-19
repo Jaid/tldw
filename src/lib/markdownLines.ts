@@ -1,15 +1,17 @@
 export function *scanMarkdownLines(lines: ReadonlyArray<string>) {
   let fence: string | undefined
   for (const [index, line] of lines.entries()) {
-    const marker = /^ {0,3}(?<marker>`{3,}(?!`)|~{3,}(?!~))(?<rest>.*)$/u.exec(line)?.groups
+    const match = /^ {0,3}(?<marker>`{3,}|~{3,})/u.exec(line)
     let fenced = fence !== undefined
-    if (marker) {
+    if (match?.groups) {
+      const {marker} = match.groups
+      const rest = line.slice(match[0].length)
       if (fence) {
-        if (marker.marker.startsWith(fence) && /^[\t ]*$/u.test(marker.rest)) {
+        if (marker.startsWith(fence) && /^[\t ]*$/u.test(rest)) {
           fence = undefined
         }
-      } else if (marker.marker.startsWith('~') || !marker.rest.includes('`')) {
-        fence = marker.marker
+      } else if (marker.startsWith('~') || !rest.includes('`')) {
+        fence = marker
         fenced = true
       }
     }
