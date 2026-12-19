@@ -43,7 +43,7 @@ export class UsageSection extends HeaderSection {
         ...contents.content ?? [],
         ...this.#files.flatMap(file => {
           return [
-            fencen.block(file.content, {language: file.extension || undefined}),
+            fencen.block(file.content, {language: file.extension}),
             ...file.screenshot ? [file.screenshot] : [],
           ]
         }),
@@ -57,7 +57,7 @@ export class UsageSection extends HeaderSection {
   }
 
   override async load(): Promise<SectionLoadResult> {
-    const [, files] = await Promise.all([super.load?.(), this.readFiles()])
+    const [, files] = await Promise.all([super.load(), this.readFiles()])
     this.#files = files
   }
 

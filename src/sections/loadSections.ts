@@ -20,7 +20,7 @@ export const loadSections = async <SectionType extends Section>(roots: ReadonlyA
     visit(root)
   }
   await Promise.all([...sections].map(async section => {
-    if (await section.load?.() === false) {
+    if (await section.load() === false) {
       section.active = false
     }
   }))

@@ -71,8 +71,6 @@ test('inline sections use Section priorities around Description', async () => {
   class HighInlineSection extends Section {
     readonly id = 'highInline'
 
-    override load = undefined
-
     override collectContents(): SectionContents {
       return {content: ['High inline.']}
     }
@@ -83,8 +81,6 @@ test('inline sections use Section priorities around Description', async () => {
   }
   class LowInlineSection extends Section {
     readonly id = 'lowInline'
-
-    override load = undefined
 
     override collectContents(): SectionContents {
       return {content: ['Low inline.']}

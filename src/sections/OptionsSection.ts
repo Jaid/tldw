@@ -28,7 +28,7 @@ export class OptionsSection extends PropertiesSection {
 
   override async load(): Promise<SectionLoadResult> {
     const [, options] = await Promise.all([
-      super.load?.(),
+      super.load(),
       readUsageOptions(path.join(this.context.args.configDirectory, 'usageOptions.yml'), this.context.projectDirectory),
     ])
     this.#options = options

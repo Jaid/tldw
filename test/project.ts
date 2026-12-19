@@ -11,7 +11,7 @@ import readConfig from '#src/lib/readConfig.ts'
 
 export const makeDirectory = () => fs.promises.mkdtempDisposable(path.join(tmpdir(), 'tldw project '))
 
-export const makeProject = async (config?: Config, pkg: Partial<PackageData> = {}) => {
+export const makeProject = async (config?: Config, pkg: {[Key in keyof PackageData]?: PackageData[Key] | undefined} = {}) => {
   const directory = await makeDirectory()
   const projectDirectory = directory.path
   const configDirectory = path.join(projectDirectory, 'docs/tldw')

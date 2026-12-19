@@ -1,8 +1,8 @@
 export interface GenerateBannerOptions {
-  bottomColor?: string
-  font?: string
+  bottomColor?: string | undefined
+  font?: string | undefined
   text: string
-  topColor?: string
+  topColor?: string | undefined
 }
 
 const defaultFont = 'JetBrains Mono, JetBrainsMono, monospace'

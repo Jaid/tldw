@@ -1,4 +1,4 @@
-import type {CliArgs, Context} from './types.ts'
+import type {CliArgs, CliArgsInput, Context} from './types.ts'
 
 import * as path from 'forward-slash-path'
 
@@ -8,7 +8,7 @@ import {getFundingLink, getRepositoryUrl, parseGitHubSlug} from './helpers.ts'
 import readConfig from './readConfig.ts'
 import readPkg from './readPkg.ts'
 
-export const createReadmeContext = async (input: Partial<CliArgs> = {}, cwd = process.cwd()): Promise<Context> => {
+export const createReadmeContext = async (input: CliArgsInput = {}, cwd = process.cwd()): Promise<Context> => {
   const packageFile = path.resolve(cwd, input.packageFile ?? 'package.json')
   const projectDirectory = path.dirname(packageFile)
   const args: CliArgs = {

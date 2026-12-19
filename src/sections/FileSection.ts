@@ -35,6 +35,6 @@ export class FileSection extends HeaderSection {
   override async load(): Promise<SectionLoadResult> {
     const content = await Bun.file(this.#file).text()
     const extension = path.extname(this.#file).slice(1).toLowerCase()
-    this.#content = extension === 'md' ? content : fencen.block(content, {language: extension || undefined})
+    this.#content = extension === 'md' ? content : fencen.block(content, {language: extension})
   }
 }

@@ -22,10 +22,10 @@ export const sortSectionsByPriority = <SectionType extends Section>(sections: Re
 export const normalizeSectionContentHeadings = (contents: SectionContents, sectionDepth: number): SectionContents => {
   return {
     ...contents,
-    content: contents.content?.map(content => normalizeMarkdownHeadingDepth(content, sectionDepth + 1)),
-    sections: contents.sections && Object.fromEntries(Object.entries(contents.sections).map(([title, childContents]) => {
+    ...contents.content ? {content: contents.content.map(content => normalizeMarkdownHeadingDepth(content, sectionDepth + 1))} : {},
+    ...contents.sections ? {sections: Object.fromEntries(Object.entries(contents.sections).map(([title, childContents]) => {
       return [title, normalizeSectionContentHeadings(childContents, sectionDepth + 1)]
-    })),
+    }))} : {},
   }
 }
 
@@ -34,7 +34,7 @@ export abstract class Section {
   readonly children: ReadonlyArray<Section> = []
   protected readonly context: Context
   abstract readonly id: string
-  readonly #customKey?: string
+  readonly #customKey: string | undefined
   #markdown: Array<string> = []
 
   constructor(context: Context, key?: string) {
@@ -79,7 +79,7 @@ export abstract class Section {
     return !Object.hasOwn(sectionSchemas, this.id) || config[this.id] !== false
   }
 
-  async load?(): Promise<SectionLoadResult> {
+  async load(): Promise<SectionLoadResult> {
     const content = await Promise.all(this.getMarkdownFiles().map(readOptionalText))
     this.#markdown = content.filter((entry): entry is string => entry !== null && entry.trim().length > 0)
   }

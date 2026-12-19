@@ -35,7 +35,7 @@ export class EnvironmentVariablesSection extends HeaderSection {
 
   override async load(): Promise<SectionLoadResult> {
     const [, variables] = await Promise.all([
-      super.load?.(),
+      super.load(),
       readOptionalYaml<Record<string, string>>(path.join(this.context.args.configDirectory, 'envVars.yml')),
     ])
     this.#variables = variables

@@ -98,14 +98,13 @@ export const readOptionalTerminalScreenshot = async (context: Context, stem: str
     prompt = configuredPrompt
   }
   const terminalContent = prompt === null ? content : `${prompt}\n${content}`
-  const decoration = context.config.tldw.terminal.decoration === 'windowsTerminal' ? {
-    type: 'windowsTerminal' as const,
-    tabTitle: context.pkg.name,
-  } : undefined
   const svg = vectorizeTerminal({
     columns: context.config.tldw.terminal.columns,
     content: terminalContent,
-    decoration,
+    ...context.config.tldw.terminal.decoration === 'windowsTerminal' ? {decoration: {
+      type: 'windowsTerminal',
+      tabTitle: context.pkg.name,
+    }} : {},
     rows: Math.max(1, terminalContent.replaceAll(/\r\n?/gu, '\n').split('\n').length),
   })
   return renderSvg(context, svg, {

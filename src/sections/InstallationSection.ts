@@ -10,7 +10,7 @@ import {renderBuiltinShield} from '../lib/renderShield.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 
 interface InstallationCommand {
-  bonusText?: string
+  bonusText?: string | undefined
   command: string
   header: string
 }

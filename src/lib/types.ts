@@ -43,6 +43,8 @@ export interface CliArgs {
   packageFile: string
 }
 
+export type CliArgsInput = {[Key in keyof CliArgs]?: CliArgs[Key] | undefined}
+
 export interface Context {
   args: CliArgs
   config: ResolvedConfig

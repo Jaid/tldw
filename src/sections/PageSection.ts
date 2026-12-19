@@ -5,7 +5,6 @@ import {Section} from './base/Section.ts'
 
 export class PageSection extends Section {
   readonly id = 'page'
-  override load = undefined
 
   override collectContents(): SectionContents {
     const config = this.context.config.page
@@ -18,6 +17,10 @@ export class PageSection extends Section {
       return `<a href="${Bun.escapeHTML(url)}">${Bun.escapeHTML(label)}</a>`
     })
     return {content: [`<center>${links.join(' | ')}</center>`]}
+  }
+
+  override getMarkdownFiles(): Array<string> {
+    return []
   }
 
   override getPriority() {

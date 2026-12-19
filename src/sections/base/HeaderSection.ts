@@ -48,9 +48,9 @@ export abstract class HeaderSection extends Section {
     return this.key === this.id ? this.getDefaultTitle() : titleFromKey(this.key)
   }
 
-  override async load?(): Promise<SectionLoadResult> {
+  override async load(): Promise<SectionLoadResult> {
     const [, minis] = await Promise.all([
-      super.load?.(),
+      super.load(),
       Promise.all(this.getMiniMarkdownFiles().map(readMiniMarkdown)),
     ])
     this.#minis = minis.filter(mini => mini !== null)

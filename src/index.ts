@@ -1,4 +1,4 @@
-import type {CliArgs, WriteReadmeResult} from './lib/types.ts'
+import type {CliArgsInput, WriteReadmeResult} from './lib/types.ts'
 
 import {filesize} from 'filesize'
 import * as path from 'forward-slash-path'
@@ -7,7 +7,7 @@ import generateReadme from './generateReadme.ts'
 import {createReadmeContext} from './lib/createReadmeContext.ts'
 import {applyMaxBlankLines} from './lib/markdownLines.ts'
 
-export const writeReadme = async (args: Partial<CliArgs> = {}, cwd = process.cwd()): Promise<WriteReadmeResult> => {
+export const writeReadme = async (args: CliArgsInput = {}, cwd = process.cwd()): Promise<WriteReadmeResult> => {
   const context = await createReadmeContext(args, cwd)
   const {outputFile} = context.args
   const readmeText = applyMaxBlankLines(await generateReadme(context), context.config.tldw.maxBlankLines)
@@ -42,7 +42,7 @@ export type {DefaultValue} from './lib/defaultValue.ts'
 export type {PackageManager} from './lib/packageManagers.ts'
 export {formatPropertyId, propertyIdSchema} from './lib/propertyId.ts'
 export type {PropertyId} from './lib/propertyId.ts'
-export type {BannerConfig, BannerDefinition, CliArgs, Config, ConfiguredShield, Context, CustomShieldDefinition, PackageData, ShieldsConfig, WriteReadmeResult} from './lib/types.ts'
+export type {BannerConfig, BannerDefinition, CliArgs, CliArgsInput, Config, ConfiguredShield, Context, CustomShieldDefinition, PackageData, ShieldsConfig, WriteReadmeResult} from './lib/types.ts'
 export * from './sections/index.ts'
 
 export {ReadmeSection} from './sections/ReadmeSection.ts'

@@ -19,7 +19,7 @@ export abstract class CodeExampleSection extends HeaderSection {
 
   override async load(): Promise<SectionLoadResult> {
     const stem = path.join(this.context.args.configDirectory, this.key)
-    const [, fragment] = await Promise.all([super.load?.(), readCodeFragment(stem)])
+    const [, fragment] = await Promise.all([super.load(), readCodeFragment(stem)])
     this.#code = []
     if (fragment) {
       this.#code.push(fencen.block(fragment.content, {language: fragment.extension}))

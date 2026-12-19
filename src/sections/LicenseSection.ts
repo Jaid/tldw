@@ -38,7 +38,7 @@ export class LicenseSection extends HeaderSection {
 
   override async load(): Promise<SectionLoadResult> {
     const [, license] = await Promise.all([
-      super.load?.(),
+      super.load(),
       readOptionalText(this.context.args.licenseFile),
     ])
     this.#license = license

@@ -104,12 +104,12 @@ test('top-level and nested load hooks start in parallel before collection or pri
 test('only an explicit false load result deactivates a root', async () => {
   await using project = await makeProject()
   const context = await project.getContext()
-  const sections = [undefined, async () => {}, async () => true, async () => false].map(load => {
+  const sections = [async () => {}, async () => true, async () => false].map(load => {
     const section = new NotesSection(context)
     section.load = load
     return section
   })
-  expect(await loadSections(sections)).toEqual(sections.slice(0, 3))
+  expect(await loadSections(sections)).toEqual(sections.slice(0, 2))
 })
 test('false prevents every later method and title lookup on the section', async () => {
   const calls: Array<string> = []
@@ -193,7 +193,6 @@ test('shared section instances load once per batch', async () => {
   class ParentSection extends Section {
     override readonly children: ReadonlyArray<Section>
     readonly id = 'parent'
-    override load = undefined
 
     constructor(context: Context, child: Section) {
       super(context)

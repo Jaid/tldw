@@ -38,7 +38,7 @@ export class ScreenshotsSection extends HeaderSection {
 
   override async load(): Promise<SectionLoadResult> {
     const [, screenshots] = await Promise.all([
-      super.load?.(),
+      super.load(),
       this.loadScreenshots(),
     ])
     this.#screenshots = screenshots
