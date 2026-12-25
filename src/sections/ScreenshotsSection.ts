@@ -7,7 +7,7 @@ import {getMarkdownFileSource} from '../lib/helpers.ts'
 import markdownElements from '../lib/markdownElements.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 
-const supportedScreenshotExtensions = ['avif', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'] as const
+const supportedScreenshotExtensions = ['avif', 'gif', 'jpeg', 'jpg', 'jxl', 'png', 'svg', 'webp'] as const
 const screenshotCollator = new Intl.Collator(undefined, {numeric: true})
 interface Screenshot {
   alt: string

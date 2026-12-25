@@ -108,6 +108,7 @@ test('ScreenshotsSection discovers project and tldw screenshots in deterministic
   await Bun.write(path.join(project.projectDirectory, 'docs', 'screenshots', '10-second_image.PNG'), 'project second')
   await Bun.write(path.join(project.projectDirectory, 'docs', 'screenshots', '2-first-image.webp'), 'project first')
   await Bun.write(path.join(project.args.configDirectory, 'screenshots', 'nested', '3-third image.svg'), 'tldw third')
+  await Bun.write(path.join(project.args.configDirectory, 'screenshots', 'nested', '4-fourth image.jxl'), 'tldw fourth')
   await Bun.write(path.join(project.args.configDirectory, 'screenshots', 'ignore.txt'), 'not an image')
   const section = new ScreenshotsSection(await project.getContext())
   await loadSections([section])
@@ -121,6 +122,8 @@ test('ScreenshotsSection discovers project and tldw screenshots in deterministic
     '![10 second image](docs/screenshots/10-second_image.PNG)',
     '',
     '![3 third image](docs/tldw/screenshots/nested/3-third%20image.svg)',
+    '',
+    '![4 fourth image](docs/tldw/screenshots/nested/4-fourth%20image.jxl)',
   ].join('\n'))
 })
 test('ShieldsSection includes conventional Markdown after generated shields', async () => {
