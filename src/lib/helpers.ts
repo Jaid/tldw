@@ -158,7 +158,7 @@ export const parseGitHubSlug = (input: string) => {
   const slug = input
     .trim()
     .replace(/^git\+/u, '')
-    .replace(/[#?].*$/u, '')
+    .split(/[#?]/u, 1)[0]
     .replace(/\/$/u, '')
     .replace(/\.git$/u, '')
     .replace(/^(?:github:|(?:(?:git|https?|ssh):\/\/)?(?:git@)?github\.com[/:])/iu, '')
@@ -192,7 +192,7 @@ export const getDefaultBinName = (pkg: PackageData) => {
     }
   }
   if (pkg.name.startsWith('@')) {
-    const [, commandName = pkg.name] = pkg.name.split('/')
+    const [, commandName = pkg.name] = pkg.name.split('/', 2)
     return commandName
   }
   return pkg.name

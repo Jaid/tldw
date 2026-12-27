@@ -39,15 +39,18 @@
     "test": "bun test ./test",
     "typecheck": "bun node_modules/typescript-native/bin/tsc --noEmit"
   },
+  "overrides": {
+    "katex": "0.19.4"
+  },
   "dependencies": {
     "clerc": "2.0.0-beta.6",
     "fencen": "0.1.0",
-    "filesize": "11.0.37",
+    "filesize": "11.0.41",
     "flatten-string": "0.2.0",
     "forward-slash-path": "0.3.0",
     "globby": "17.0.0",
     "markdown-map": "0.3.0",
-    "serialize-javascript": "7.1.5",
+    "serialize-javascript": "7.1.6",
     "trim-around": "0.1.0",
     "vectorize-terminal": "0.1.0",
     "yaml": "2.9.1",
@@ -56,7 +59,7 @@
   "devDependencies": {
     "bundil": "0.1.0",
     "eslint": "10.17.0",
-    "eslint-config-jaid": "39.0.1",
+    "eslint-config-jaid": "40.0.0",
     "fs-extra": "11.4.1",
     "github-markdown-css": "5.9.0",
     "tsconfig-jaid-bun": "16.0.0",

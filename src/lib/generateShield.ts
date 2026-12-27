@@ -18,7 +18,7 @@ const isShieldcnUrl = (input: string) => {
   return hostname === 'shieldcn.dev' || hostname === 'www.shieldcn.dev'
 }
 const buildUrl = (baseUrl: string, path: string, query: URLSearchParams) => {
-  const normalizedBaseUrl = baseUrl.replace(/\/+$/u, '')
+  const normalizedBaseUrl = baseUrl.replace(/(?<!\/)\/+$/u, '')
   const normalizedPath = path.replace(/^\/+/, '')
   const queryString = query.toString()
   return queryString ? `${normalizedBaseUrl}/${normalizedPath}?${queryString}` : `${normalizedBaseUrl}/${normalizedPath}`
