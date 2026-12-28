@@ -5,7 +5,7 @@ import fencen from 'fencen'
 import * as path from 'forward-slash-path'
 import {globby} from 'globby'
 
-import collator from '../lib/collator.ts'
+import {alphabeticalCollator} from '../lib/collator.ts'
 import {readOptionalTerminalScreenshot, readOptionalText, supportedCodeExtensions} from '../lib/helpers.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
 import {UsageResultSection} from './UsageResultSection.ts'
@@ -69,17 +69,14 @@ export class UsageSection extends HeaderSection {
     const nestedFiles = await Promise.all(directories.map(async directory => {
       const usageDirectory = path.join(directory, this.key)
       const files = await globby('*.*', {
-        absolute: true,
         caseSensitiveMatch: true,
         cwd: usageDirectory,
-        ignore: ['*.md'],
+        ignore: ['*.md', '*.ansi.log', '*.ansi.svg'],
         onlyFiles: true,
       })
-      return files
-        .filter(file => !file.endsWith('.ansi.log') && !file.endsWith('.ansi.svg'))
-        .toSorted((fileA, fileB) => collator.compare(path.basename(fileA), path.basename(fileB)))
+      return files.toSorted(alphabeticalCollator.compare).map(file => path.join(usageDirectory, file))
     }))
     const files = await Promise.all([...directFiles, ...nestedFiles.flat()].map(file => readUsageFile(this.context, file)))
-    return files.filter((file): file is UsageFile => file !== null)
+    return files.filter(file => file !== null)
   }
 }

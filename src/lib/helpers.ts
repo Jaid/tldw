@@ -5,14 +5,11 @@ import trimAround from 'trim-around'
 import vectorizeTerminal from 'vectorize-terminal'
 import {parse as parseYaml} from 'yaml'
 
-import collator from './collator.ts'
-
 export const supportedCodeExtensions = ['ts', 'tsx', 'js', 'jsx'] as const
-export type SupportedCodeExtension = typeof supportedCodeExtensions[number]
 
 export interface CodeFragment {
   content: string
-  extension: SupportedCodeExtension
+  extension: typeof supportedCodeExtensions[number]
 }
 
 export const encodePath = (input: string) => {
@@ -79,11 +76,14 @@ export const renderSvg = async (context: Context, svg: string, options: {
   return width === null ? `![${options.alt}](${source})` : renderHtmlImage(source, options.alt, width)
 }
 
-const getAutomaticTerminalPrompt = (context: Context, scriptFile: string) => {
-  const contentDirectories = [...new Set([
+export const getContentDirectories = (context: Context) => {
+  return [...new Set([
     path.resolve(context.projectDirectory, 'docs'),
     path.resolve(context.args.configDirectory),
-  ])].toSorted((directoryA, directoryB) => directoryB.length - directoryA.length)
+  ])]
+}
+const getAutomaticTerminalPrompt = (context: Context, scriptFile: string) => {
+  const contentDirectories = getContentDirectories(context).toSorted((directoryA, directoryB) => directoryB.length - directoryA.length)
   const contentDirectory = contentDirectories.find(directory => staysInside(path.relative(directory, scriptFile)))
   const relativeFile = path.relative(contentDirectory ?? path.dirname(scriptFile), scriptFile)
   return `\u{1B}[32m> \u{1B}[0mbun \u{1B}[34m./${relativeFile}\u{1B}[0m`
@@ -146,10 +146,6 @@ export const readCodeFragment = async (stem: string): Promise<CodeFragment | nul
   return null
 }
 
-export const sortRecord = <Type>(input: Record<string, Type>) => {
-  return Object.fromEntries(Object.entries(input).toSorted(([keyA], [keyB]) => collator.compare(keyA, keyB)))
-}
-
 export const getRepositoryUrl = (repository: PackageData['repository']) => {
   return typeof repository === 'string' ? repository : repository?.url
 }
@@ -201,7 +197,3 @@ export const getDefaultBinName = (pkg: PackageData) => {
 export const getLinkHost = (link: string) => URL.parse(link)?.host
 
 export const getBrowserModuleUrl = (pkg: PackageData) => `https://cdn.jsdelivr.net/npm/${pkg.name}@${pkg.version}/+esm`
-
-export const getFileStem = (file: string) => {
-  return path.basename(file, path.extname(file))
-}

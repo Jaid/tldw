@@ -89,10 +89,10 @@ const readTypeScriptConfig = async (file: string): Promise<unknown> => {
 export default async (configDirectory: string, projectDirectory: string): Promise<ResolvedConfig> => {
   const yamlFile = path.join(configDirectory, 'config.yml')
   const typescriptFile = path.join(configDirectory, 'config.ts')
-  const [yamlConfig, typescriptConfig] = await Promise.all([
-    readYamlConfig(yamlFile),
-    readTypeScriptConfig(typescriptFile),
-  ])
+  const {yamlConfig, typescriptConfig} = await Promise.allKeyed({
+    yamlConfig: readYamlConfig(yamlFile),
+    typescriptConfig: readTypeScriptConfig(typescriptFile),
+  })
   // Validate each source on its own so an override cannot hide a typo. Merge the raw values so schema defaults never override explicit settings.
   validateConfig(yamlConfig, yamlFile)
   validateConfig(typescriptConfig, typescriptFile)

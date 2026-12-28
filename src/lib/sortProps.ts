@@ -1,14 +1,13 @@
 import type {ResolvedConfig, TypedOption} from '../config.schema.ts'
 import type {OptionsEntries} from './markdownElements.ts'
 
-import alphabeticalCollator from './collator.ts'
+import {alphabeticalCollator, naturalCollator} from './collator.ts'
 import {normalizeOptionsEntries} from './markdownElements.ts'
 import {formatPropertyId} from './propertyId.ts'
 
 type PropsConfig = Exclude<ResolvedConfig['props'], false>
 type PropsOrder = PropsConfig['order']
 
-const naturalCollator = new Intl.Collator(undefined, {numeric: true})
 const getJaidGroup = (id: string) => {
   if (id === 'key') {
     return 0

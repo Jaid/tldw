@@ -4,11 +4,11 @@ import * as path from 'forward-slash-path'
 import {convertPathToPattern, globbySync} from 'globby'
 import MarkdownMap from 'markdown-map'
 
+import {naturalCollator} from '../../lib/collator.ts'
 import {formatMiniMarkdown} from '../../lib/markdownLines.ts'
 import {normalizeSectionContentHeadings, Section} from './Section.ts'
 
 const titleFromKey = (key: string) => key.replaceAll(/(?<=[\da-z])(?=[A-Z])/gu, ' ').toLowerCase()
-const miniFileCollator = new Intl.Collator('en', {numeric: true})
 const readMiniMarkdown = async (file: string) => formatMiniMarkdown(await Bun.file(file).text(), path.stem(file))
 export const miniMarkdownPattern = (key: string) => `${convertPathToPattern(key)}/*.md`
 
@@ -41,7 +41,7 @@ export abstract class HeaderSection extends Section {
       caseSensitiveMatch: true,
       expandDirectories: false,
       onlyFiles: true,
-    }).toSorted(miniFileCollator.compare)).filter(file => !direct.has(file))
+    }).toSorted(naturalCollator.compare)).filter(file => !direct.has(file))
   }
 
   getTitle() {

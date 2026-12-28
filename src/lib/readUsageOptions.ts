@@ -3,7 +3,7 @@ import type {TypedOption} from '../config.schema.ts'
 import * as path from 'forward-slash-path'
 
 import {typedOptionDefinitionSchema} from '../config.schema.ts'
-import collator from './collator.ts'
+import {alphabeticalCollator} from './collator.ts'
 import {readOptionalYaml} from './helpers.ts'
 
 interface ActionInput {
@@ -22,10 +22,10 @@ const toDefinition = (value: unknown): Omit<TypedOption, 'id'> => {
 }
 
 export default async (file: string, projectDirectory: string) => {
-  const [options, actionInfo] = await Promise.all([
-    readOptionalYaml<Record<string, unknown>>(file),
-    readOptionalYaml<ActionInfo>(path.join(projectDirectory, 'action.yml')),
-  ])
+  const {options, actionInfo} = await Promise.allKeyed({
+    options: readOptionalYaml<Record<string, unknown>>(file),
+    actionInfo: readOptionalYaml<ActionInfo>(path.join(projectDirectory, 'action.yml')),
+  })
   const entries = new Map(Object.entries(options ?? {}).map(([id, value]) => [id, toDefinition(value)]))
   for (const [id, input] of Object.entries(actionInfo?.inputs ?? {})) {
     const entry = entries.get(id) ?? {}
@@ -43,5 +43,5 @@ export default async (file: string, projectDirectory: string) => {
   return [...entries].map(([id, entry]) => ({
     id,
     ...entry,
-  })).toSorted((a, b) => Number(Boolean(b.required)) - Number(Boolean(a.required)) || collator.compare(a.id, b.id))
+  })).toSorted((a, b) => Number(Boolean(b.required)) - Number(Boolean(a.required)) || alphabeticalCollator.compare(a.id, b.id))
 }

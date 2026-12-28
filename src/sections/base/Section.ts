@@ -4,7 +4,7 @@ import * as path from 'forward-slash-path'
 import MarkdownMap from 'markdown-map'
 
 import {sectionSchemas} from '../../config.schema.ts'
-import {readOptionalText} from '../../lib/helpers.ts'
+import {getContentDirectories, readOptionalText} from '../../lib/helpers.ts'
 import {normalizeMarkdownHeadingDepth} from '../../lib/markdownLines.ts'
 
 export type SectionContents = NonNullable<ReturnType<MarkdownMap['get']>>
@@ -59,10 +59,7 @@ export abstract class Section {
   }
 
   getContentDirectories() {
-    return [...new Set([
-      path.resolve(this.context.projectDirectory, 'docs'),
-      path.resolve(this.context.args.configDirectory),
-    ])]
+    return getContentDirectories(this.context)
   }
 
   getMarkdownFiles() {
