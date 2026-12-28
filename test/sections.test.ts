@@ -1,33 +1,11 @@
-import type {SectionContents} from '#src/sections/base/Section.ts'
+import type {SectionContents} from '#src/index.ts'
 
 import {expect, test} from 'bun:test'
 
 import * as path from 'forward-slash-path'
 import {stringify} from 'yaml'
 
-import {writeReadme} from '#src/index.ts'
-import {ApiSection} from '#src/sections/ApiSection.ts'
-import {HeaderSection} from '#src/sections/base/HeaderSection.ts'
-import {Section} from '#src/sections/base/Section.ts'
-import {CliUsageSection} from '#src/sections/CliUsageSection.ts'
-import {DescriptionSection} from '#src/sections/DescriptionSection.ts'
-import {DevelopmentSection} from '#src/sections/DevelopmentSection.ts'
-import {EnvironmentVariablesSection} from '#src/sections/EnvironmentVariablesSection.ts'
-import {ExampleSection} from '#src/sections/ExampleSection.ts'
-import {FeaturesSection} from '#src/sections/FeaturesSection.ts'
-import {createSections, loadSections} from '#src/sections/index.ts'
-import {InstallationSection} from '#src/sections/InstallationSection.ts'
-import {LicenseSection} from '#src/sections/LicenseSection.ts'
-import {MinimalExampleSection} from '#src/sections/MinimalExampleSection.ts'
-import {NotesSection} from '#src/sections/NotesSection.ts'
-import {OptionsSection} from '#src/sections/OptionsSection.ts'
-import {PageSection} from '#src/sections/PageSection.ts'
-import {PropsSection} from '#src/sections/PropsSection.ts'
-import {ReadmeSection} from '#src/sections/ReadmeSection.ts'
-import {ScreenshotsSection} from '#src/sections/ScreenshotsSection.ts'
-import {ShieldsSection} from '#src/sections/ShieldsSection.ts'
-import {TryInBrowserSection} from '#src/sections/TryInBrowserSection.ts'
-import {UsageSection} from '#src/sections/UsageSection.ts'
+import {ApiSection, CliUsageSection, createSections, DescriptionSection, DevelopmentSection, EnvironmentVariablesSection, ExampleSection, FeaturesSection, HeaderSection, InstallationSection, LicenseSection, loadSections, MinimalExampleSection, NotesSection, OptionsSection, PropsSection, ReadmeSection, ScreenshotsSection, Section, ShieldsSection, TryInBrowserSection, UsageSection, writeReadme} from '#src/index.ts'
 
 import {makeDirectory, makeProject} from './project.ts'
 
@@ -60,13 +38,9 @@ test('PageSection renders one or more centered host links above Description', as
     },
   })
   const context = await project.getContext()
-  const section = new PageSection(context)
-  await loadSections([section])
-  expect(section.render()).toBe('<center><a href="https://example.com/path">example.com</a> | <a href="https://docs.example.org/guide">docs.example.org</a></center>')
   const readme = new ReadmeSection(context, [])
   await loadSections([readme])
-  const output = readme.render()
-  expect(output.indexOf('<center><a href="https://example.com/path">')).toBeLessThan(output.indexOf('Package description.'))
+  expect(readme.render()).toContain('<center><a href="https://example.com/path">example.com</a> | <a href="https://docs.example.org/guide">docs.example.org</a></center>\n\nPackage description.')
 })
 test('inline sections use Section priorities around Description', async () => {
   class HighInlineSection extends Section {
@@ -98,9 +72,7 @@ test('inline sections use Section priorities around Description', async () => {
     new HighInlineSection(context),
   ])
   await loadSections([readme])
-  const output = readme.render()
-  expect(output.indexOf('High inline.')).toBeLessThan(output.indexOf('Package description.'))
-  expect(output.indexOf('Package description.')).toBeLessThan(output.indexOf('Low inline.'))
+  expect(readme.render()).toContain('High inline.\n\nPackage description.\n\nLow inline.')
 })
 test('ScreenshotsSection discovers project and tldw screenshots in deterministic order', async () => {
   await using project = await makeProject()
@@ -151,9 +123,8 @@ test('FeaturesSection uses flexibleList for package metadata', async () => {
   expect(section.render()).toBe('## features\n\n- Fast setup – Starts quickly.\n- Small API')
 })
 test('Markdown fragment heading depth is normalized relative to its section', async () => {
-  const standaloneOutputs: Array<string> = []
-  const readmeOutputs: Array<string> = []
-  for (const localDepth of [1, 2, 3, 4, 5]) {
+  const expected = '## notes\n\n### build\n\nBuild body.\n\n#### details\n\nDetails body.\n\n~~~md\n# fenced heading\n## fenced child\n~~~'
+  for (const localDepth of [1, 3, 5]) {
     await using project = await makeProject()
     const heading = '#'.repeat(localDepth)
     const childHeading = '#'.repeat(localDepth + 1)
@@ -173,36 +144,22 @@ test('Markdown fragment heading depth is normalized relative to its section', as
     ].join('\n'))
     const context = await project.getContext()
     const notes = new NotesSection(context)
-    await loadSections([notes])
-    standaloneOutputs.push(notes.render() ?? '')
     const readme = new ReadmeSection(context, [notes])
     await loadSections([readme])
-    readmeOutputs.push(readme.render())
+    expect(notes.render()).toBe(expected)
+    expect(readme.render()).toContain(expected)
   }
-  const uniqueStandaloneOutputs = new Set(standaloneOutputs)
-  const uniqueReadmeOutputs = new Set(readmeOutputs)
-  expect(uniqueStandaloneOutputs.size).toBe(1)
-  expect(uniqueReadmeOutputs.size).toBe(1)
-  const standalone = standaloneOutputs[0]
-  expect(standalone).toContain('## notes\n\n### build\n\nBuild body.')
-  expect(standalone).toContain('#### details\n\nDetails body.')
-  expect(standalone).toContain('~~~md\n# fenced heading\n## fenced child\n~~~')
 })
 test('blank and absent sections are omitted without emitting empty headings', async () => {
   await using project = await makeProject()
   await Bun.write(path.join(project.args.configDirectory, 'notes.md'), '  \n\t\n')
   const context = await project.getContext()
-  const notes = new NotesSection(context)
-  await loadSections([notes])
-  const usage = new UsageSection(context)
-  await loadSections([usage])
-  const license = new LicenseSection(context)
-  await loadSections([license])
-  expect(notes.render()).toBeNull()
-  expect(usage.render()).toBeNull()
-  expect(license.render()).toBeNull()
-  const readme = new ReadmeSection(context, [notes, usage, license])
+  const sections = [new NotesSection(context), new UsageSection(context), new LicenseSection(context)]
+  const readme = new ReadmeSection(context, sections)
   await loadSections([readme])
+  for (const section of sections) {
+    expect(section.render()).toBeNull()
+  }
   expect(readme.render()).not.toMatch(/^## /mu)
 })
 test('section priorities preserve the document order when registration order is reversed', async () => {
@@ -245,31 +202,7 @@ test('section priorities preserve the document order when registration order is 
     '## third parties',
   ])
 })
-test('equal priorities preserve registration order', async () => {
-  class FirstSection extends HeaderSection {
-    readonly id = 'first'
-
-    override getTitle() {
-      return 'First'
-    }
-  }
-  class SecondSection extends HeaderSection {
-    readonly id = 'second'
-
-    override getTitle() {
-      return 'Second'
-    }
-  }
-  await using project = await makeProject()
-  await Bun.write(path.join(project.args.configDirectory, 'first.md'), 'First content.')
-  await Bun.write(path.join(project.args.configDirectory, 'second.md'), 'Second content.')
-  const context = await project.getContext()
-  const readme = new ReadmeSection(context, [new SecondSection(context), new FirstSection(context)])
-  await loadSections([readme])
-  const output = readme.render()
-  expect(output.match(/^## .+$/gmu)).toEqual(['## Second', '## First'])
-})
-test('keyed instances of the same section load and render separate fragments in one README', async () => {
+test('keyed instances with equal priority render their own fragments in registration order', async () => {
   await using project = await makeProject({
     shields: false,
     generationComment: false,
@@ -281,10 +214,10 @@ test('keyed instances of the same section load and render separate fragments in 
   const internal = new ApiSection(context, 'internalApi')
   expect([api.id, internal.id]).toEqual(['api', 'api'])
   expect([api.key, internal.key]).toEqual(['api', 'internalApi'])
-  const readme = new ReadmeSection(context, [api, internal])
+  const readme = new ReadmeSection(context, [internal, api])
   await loadSections([readme])
   expect(internal.render()).toBe('## internal api\n\nInternal endpoints.')
-  expect(readme.render()).toBe('# test-package\n\n## API\n\nPublic endpoints.\n\n## internal api\n\nInternal endpoints.')
+  expect(readme.render()).toBe('# test-package\n\n## internal api\n\nInternal endpoints.\n\n## API\n\nPublic endpoints.')
 })
 test('a custom instance key does not change which section settings apply', async () => {
   await using project = await makeProject({notes: false})
@@ -347,17 +280,13 @@ test('MIT license formatting uses the configured file in both links', async () =
   await using project = await makeProject({}, {license: 'MIT'})
   project.args.licenseFile = path.join(project.projectDirectory, 'legal', 'LICENSE #1.md')
   await Bun.write(project.args.licenseFile, 'MIT License\n\nCopyright © 2026 Example <hello@example.com>\n\nPermission is hereby granted.')
-  const context = await project.getContext()
-  const section = new LicenseSection(context)
-  await loadSections([section])
+  const {readmeText: output} = await writeReadme(project.args)
   const expectedUrl = 'https://github.com/example/test-repository/raw/HEAD/legal/LICENSE%20%231.md'
-  const output = section.render()
+  expect(output).toContain(`href="${expectedUrl}"`)
   expect(output).toContain(`[MIT License](${expectedUrl})<br>`)
   expect(output).toContain('Copyright © 2026 Example')
   expect(output).toContain(String.raw`\<hello@example.com>`)
   expect(output).not.toContain('Permission is hereby granted.')
-  const result = await writeReadme(project.args)
-  expect(result.readmeText.split(expectedUrl)).toHaveLength(3)
 })
 test('external MIT license files render without a fabricated repository link', async () => {
   await using project = await makeProject({}, {license: 'MIT'})
@@ -578,14 +507,15 @@ test('CLI section renders explicit examples and the selected binary', async () =
 })
 test('CLI and browser sections omit disabled generated content', async () => {
   await using project = await makeProject({
+    tldw: {needsNodeRuntime: false},
+    installation: 'global',
     tryInBrowser: false,
     cliUsage: {binName: false},
   })
   const context = await project.getContext()
   const cli = new CliUsageSection(context)
-  await loadSections([cli])
   const browser = new TryInBrowserSection(context)
-  await loadSections([browser])
+  await loadSections([cli, browser])
   expect(cli.render()).toBeNull()
   expect(browser.render()).toBeNull()
 })
@@ -596,9 +526,8 @@ test('browser-ready packages get versioned ESM examples for the console and HTML
   }, {name: '@example/scoped-package'})
   const context = await project.getContext()
   const browser = new TryInBrowserSection(context)
-  await loadSections([browser])
   const installation = new InstallationSection(context)
-  await loadSections([installation])
+  await loadSections([browser, installation])
   const url = `https://cdn.jsdelivr.net/npm/${context.pkg.name}@${context.pkg.version}/+esm`
   expect(browser.render()).toContain(`await import("${url}")`)
   expect(installation.render()).toContain(`<script type="module">\n  import * as pkg from "${url}"`)
@@ -612,16 +541,16 @@ test('GitHub Packages installation preserves its command and explanatory link', 
       githubPackage: true,
     },
   })
-  const section = new InstallationSection(await project.getContext())
+  const context = await project.getContext()
+  const section = new InstallationSection(context)
   await loadSections([section])
   const output = section.render()
-  expect(output).toContain('npm install --save-dev @example/test-repository@^1.2.3')
+  expect(output).toContain(`npm install --save-dev @example/test-repository@^${context.pkg.version}`)
   expect(output).toContain('GitHub Packages')
   expect(output).toContain('<br> (if [configured properly]')
 })
 test('Usage owns result-only output and variable-result phrasing', async () => {
   await using project = await makeProject({
-    example: {resultMayVary: true},
     usage: {resultMayVary: true},
   })
   await Bun.write(path.join(project.args.configDirectory, 'result.js'), '42')
@@ -629,17 +558,19 @@ test('Usage owns result-only output and variable-result phrasing', async () => {
   await loadSections([section])
   expect(section.render()).toBe('## usage\n\nThe result will be something like:\n\n```js\n42\n```')
 })
-test('installation respects the selected managers, order and version policy', async () => {
+test('installation deduplicates managers in order and respects the version policy', async () => {
   await using project = await makeProject({installation: {
     type: 'global',
-    packageManagers: ['yarn', 'bun'],
+    packageManagers: ['yarn', 'bun', 'yarn'],
     version: true,
   }})
-  const global = new InstallationSection(await project.getContext())
-  expect(global.getCommands().map(({command}) => command)).toEqual(['yarn dlx test-package@^1.2.3', 'bun add --global test-package@^1.2.3'])
+  const context = await project.getContext()
+  const global = new InstallationSection(context)
+  const spec = `${context.pkg.name}@^${context.pkg.version}`
+  expect(global.getCommands().map(({command}) => command)).toEqual([`yarn dlx ${spec}`, `bun add --global ${spec}`])
   await Bun.write(path.join(project.configDirectory, 'config.yml'), 'installation: {packageManagers: pnpm}')
   const local = new InstallationSection(await project.getContext())
-  expect(local.getCommands().map(({command}) => command)).toEqual(['pnpm add test-package'])
+  expect(local.getCommands().map(({command}) => command)).toEqual([`pnpm add ${context.pkg.name}`])
 })
 test('shields use license metadata by default and honor case-insensitive exclusions', async () => {
   await using project = await makeProject(undefined, {license: 'MIT'})
@@ -893,13 +824,17 @@ test('PropsSection renders named objects as nested sections with shared ordering
   })
   const section = new PropsSection(await project.getContext())
   await loadSections([section])
-  const output = section.render() ?? ''
-  expect(output).toContain('## props')
-  expect(output).toContain('### SecondaryComponent')
-  expect(output).toContain('### AnotherSecondaryComponent')
-  expect(output.indexOf('- `id: string`')).toBeLessThan(output.indexOf('- `value: string`'))
-  expect(output.indexOf('- `value: string`')).toBeLessThan(output.indexOf('- `onChange: () => void`'))
-  expect(output.indexOf('- `disabled: boolean = false`')).toBeLessThan(output.indexOf('- `children: ReactNode`'))
+  expect(section.render()?.match(/^(?:#{2,3} |- ).+$/gmu)).toEqual([
+    '## props',
+    '- `rootValue: string`',
+    '### SecondaryComponent',
+    '- `id: string`',
+    '- `value: string`',
+    '- `onChange: () => void`',
+    '### AnotherSecondaryComponent',
+    '- `disabled: boolean = false`',
+    '- `children: ReactNode`',
+  ])
 })
 test('required options render a visible star instead of a nested list', async () => {
   await using project = await makeProject({

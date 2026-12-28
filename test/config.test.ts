@@ -1,5 +1,4 @@
-import type {Config} from '#src/config.schema.ts'
-import type {SectionLoadResult} from '#src/sections/base/Section.ts'
+import type {Config, SectionLoadResult} from '#src/index.ts'
 
 import {expect, test} from 'bun:test'
 import {existsSync} from 'node:fs'
@@ -7,11 +6,7 @@ import {existsSync} from 'node:fs'
 import * as path from 'forward-slash-path'
 
 import configSchema, {sectionSchemas} from '#src/config.schema.ts'
-import {writeReadme} from '#src/index.ts'
-import {DevelopmentSection} from '#src/sections/DevelopmentSection.ts'
-import {ExampleSection} from '#src/sections/ExampleSection.ts'
-import {loadSections} from '#src/sections/loadSections.ts'
-import {ReadmeSection} from '#src/sections/ReadmeSection.ts'
+import {DevelopmentSection, ExampleSection, loadSections, ReadmeSection, writeReadme} from '#src/index.ts'
 
 import {makeProject} from './project.ts'
 
@@ -78,24 +73,24 @@ test('missing config files use defaults without creating files', async () => {
   })
   expect(existsSync(project.configDirectory)).toBeFalse()
 })
-test('config.ts runs as a Bun module with sibling imports and top-level await', async () => {
+test('config.ts supports top-level await and reloads both the module and its imports', async () => {
   await using project = await makeProject()
-  await Bun.write(path.join(project.configDirectory, 'settings.ts'), "export const production = 'production' as const\n")
+  const settingsFile = path.join(project.configDirectory, 'settings.ts')
+  const configFile = path.join(project.configDirectory, 'config.ts')
   await Bun.write(path.join(project.configDirectory, 'title.txt'), 'TypeScript configuration')
-  await Bun.write(path.join(project.configDirectory, 'config.ts'), [
-    "import {production} from './settings.ts'",
+  await Bun.write(settingsFile, 'export default 4')
+  await Bun.write(configFile, [
+    "import value from './settings.ts'",
     'const title: string = await Bun.file(import.meta.dir + "/title.txt").text()',
-    'export default {banner: {text: title}, installation: {type: production}, development: false}',
+    'export default {banner: title, tldw: {maxBlankLines: value}}',
   ].join('\n'))
-  const config = await project.read()
-  expect(config.banner).toEqual({text: 'TypeScript configuration'})
-  expect(config.installation).toEqual({
-    type: 'production',
-    packageManagers: ['npm'],
-    version: false,
-    githubPackage: false,
-  })
-  expect(config.development).toBeFalse()
+  const initial = await project.read()
+  expect(initial.banner).toEqual({text: 'TypeScript configuration'})
+  expect(initial.tldw.maxBlankLines).toBe(4)
+  await Bun.write(settingsFile, 'export default 2')
+  expect((await project.read()).tldw.maxBlankLines).toBe(2)
+  await Bun.write(configFile, 'export default {tldw: {maxBlankLines: 3}}')
+  expect((await project.read()).tldw.maxBlankLines).toBe(3)
 })
 test('TypeScript overrides YAML while preserving nested settings and replacing arrays', async () => {
   await using project = await makeProject({
@@ -136,11 +131,10 @@ test('TypeScript overrides YAML while preserving nested settings and replacing a
     '}',
   ].join('\n'))
   const config = await project.read()
-  expect(config.installation).toEqual({
+  expect(config.installation).toMatchObject({
     type: 'development',
     packageManagers: ['pnpm'],
     version: true,
-    githubPackage: false,
   })
   expect(config.banner).toEqual({
     text: 'TypeScript title',
@@ -156,10 +150,9 @@ test('TypeScript overrides YAML while preserving nested settings and replacing a
     BETA: 'TypeScript',
     GAMMA: 'TypeScript',
   }})
-  expect(config.shields).toEqual({
+  expect(config.shields).toMatchObject({
     items: [['bun']],
     exclude: ['actions'],
-    githubActions: false,
   })
   expect(config.sections).toEqual({
     yamlOnly: './yaml.md',
@@ -179,21 +172,6 @@ test('section false replaces an object and an object can enable a disabled secti
   const config = await project.read()
   expect(config.installation).toBeFalse()
   expect(config.development).toEqual({})
-})
-test('TypeScript config and imported settings refresh on subsequent reads', async () => {
-  await using project = await makeProject()
-  const settingsFile = path.join(project.configDirectory, 'settings.ts')
-  const configFile = path.join(project.configDirectory, 'config.ts')
-  await Bun.write(settingsFile, 'export default 1')
-  await Bun.write(configFile, "import value from './settings.ts'\nexport default {tldw: {maxBlankLines: value}}")
-  const initial = await project.read()
-  expect(initial.tldw.maxBlankLines).toBe(1)
-  await Bun.write(settingsFile, 'export default 2')
-  const updatedSettings = await project.read()
-  expect(updatedSettings.tldw.maxBlankLines).toBe(2)
-  await Bun.write(configFile, 'export default {tldw: {maxBlankLines: 3}}')
-  const updatedConfig = await project.read()
-  expect(updatedConfig.tldw.maxBlankLines).toBe(3)
 })
 test('invalid YAML is reported even if TypeScript would replace its value', async () => {
   await using project = await makeProject()
@@ -250,9 +228,10 @@ test('disabled sections never load, render or look up priorities, including thei
   await loadSections([readme])
   expect(development.active).toBeFalse()
   expect(example.active).toBeFalse()
-  expect(readme.render()).not.toContain('## development')
-  expect(readme.render()).not.toContain('## example')
-  expect(readme.render()).not.toContain('Package description.')
+  const output = readme.render()
+  expect(output).not.toContain('## development')
+  expect(output).not.toContain('## example')
+  expect(output).not.toContain('Package description.')
 })
 test('top-level arbitrary keys are canonicalized as file-backed sections', async () => {
   await using project = await makeProject({

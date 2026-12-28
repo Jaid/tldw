@@ -1,18 +1,11 @@
-import type {Context} from '#src/lib/types.ts'
-import type {SectionContents, SectionLoadResult} from '#src/sections/base/Section.ts'
+import type {Context, Section, SectionContents, SectionLoadResult} from '#src/index.ts'
 
 import {expect, test} from 'bun:test'
 
 import * as path from 'forward-slash-path'
 import fs from 'fs-extra'
 
-import {HeaderSection} from '#src/sections/base/HeaderSection.ts'
-import {Section} from '#src/sections/base/Section.ts'
-import {ExampleSection} from '#src/sections/ExampleSection.ts'
-import {loadSections} from '#src/sections/loadSections.ts'
-import {NotesSection} from '#src/sections/NotesSection.ts'
-import {ReadmeSection} from '#src/sections/ReadmeSection.ts'
-import {UsageSection} from '#src/sections/UsageSection.ts'
+import {ExampleSection, HeaderSection, loadSections, NotesSection, ReadmeSection, UsageSection} from '#src/index.ts'
 
 import {makeProject} from './project.ts'
 
@@ -42,7 +35,7 @@ test('a full document renders from cached files without any project-folder reads
   await loadSections([readme])
   const firstOutput = readme.render()
   await fs.remove(context.projectDirectory)
-  const secondOutput: string = readme.render()
+  const secondOutput = readme.render()
   expect(secondOutput).toBe(firstOutput)
   expect(secondOutput).toContain('## notes\n\n### Cached mini\n\nLoaded subsection.')
   for (const text of ['Loaded introduction.', 'const usage = 1', '{"usage":true}', 'const example = 2', 'Example result notes.', 'The result will be:', '`enabled` | `false`', 'Loaded environment variable.', 'Custom loaded license.', 'readme generated with tldw v']) {
@@ -183,27 +176,13 @@ test('disabled inline and result children never collect or render', async () => 
 })
 test('shared section instances load once per batch', async () => {
   let calls = 0
-  class SharedSection extends Section {
-    readonly id = 'shared'
-
-    override async load() {
-      calls++
-      return true
-    }
-  }
-  class ParentSection extends Section {
-    override readonly children: ReadonlyArray<Section>
-    readonly id = 'parent'
-
-    constructor(context: Context, child: Section) {
-      super(context)
-      this.children = [child]
-    }
-  }
-  await using project = await makeProject({generationComment: false})
+  await using project = await makeProject()
   const context = await project.getContext()
-  const shared = new SharedSection(context)
-  await loadSections<Section>([new ParentSection(context, shared), new ParentSection(context, shared), shared])
+  const shared = new NotesSection(context)
+  shared.load = async () => {
+    calls++
+  }
+  await loadSections<Section>([new ReadmeSection(context, [shared]), new ReadmeSection(context, [shared]), shared])
   expect(calls).toBe(1)
 })
 test('a throwing load hook rejects the batch without blocking its siblings or beginning rendering', async () => {
