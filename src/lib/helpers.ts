@@ -158,7 +158,7 @@ export const parseGitHubSlug = (input: string) => {
   const slug = input
     .trim()
     .replace(/^git\+/u, '')
-    .split(/[#?]/u, 1)[0]
+    .replace(/[#?].*/su, '')
     .replace(/\/$/u, '')
     .replace(/\.git$/u, '')
     .replace(/^(?:github:|(?:(?:git|https?|ssh):\/\/)?(?:git@)?github\.com[/:])/iu, '')

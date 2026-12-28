@@ -1,11 +1,11 @@
-export function *scanMarkdownLines(lines: ReadonlyArray<string>) {
+function *scanMarkdownLines(lines: ReadonlyArray<string>) {
   let fence: string | undefined
   for (const [index, line] of lines.entries()) {
-    const match = /^ {0,3}(?<marker>`{3,}|~{3,})/u.exec(line)
+    const match = /^ {0,3}(?:`{3,}|~{3,})/u.exec(line)?.[0]
     let fenced = fence !== undefined
-    if (match?.groups) {
-      const {marker} = match.groups
-      const rest = line.slice(match[0].length)
+    if (match) {
+      const marker = match.trimStart()
+      const rest = line.slice(match.length)
       if (fence) {
         if (marker.startsWith(fence) && /^[\t ]*$/u.test(rest)) {
           fence = undefined
@@ -22,19 +22,21 @@ export function *scanMarkdownLines(lines: ReadonlyArray<string>) {
     }
   }
 }
-
 function *markdownHeadings(lines: ReadonlyArray<string>) {
   for (const {index, line, fenced} of scanMarkdownLines(lines)) {
     if (fenced) {
       continue
     }
-    const heading = /^( {0,3})(#{1,6})(?=[\t ]|$)/u.exec(line)
-    if (heading) {
-      yield {
-        index,
-        indent: heading[1],
-        depth: heading[2].length,
-      }
+    const heading = /^ {0,3}#{1,6}(?=[\t ]|$)/u.exec(line)?.[0]
+    if (!heading) {
+      continue
+    }
+    const depth = heading.trimStart().length
+    yield {
+      index,
+      indent: heading.slice(0, -depth),
+      depth,
+      rest: line.slice(heading.length),
     }
   }
 }
@@ -49,13 +51,12 @@ export const normalizeMarkdownHeadingDepth = (markdown: string, targetDepth: num
   if (targetDepth < 1 || headings.some(({depth}) => depth + offset > 6)) {
     throw new TypeError(`Markdown heading hierarchy cannot fit below heading level ${targetDepth - 1}.`)
   }
-  for (const {index, indent, depth} of headings) {
-    lines[index] = indent + '#'.repeat(depth + offset) + lines[index].slice(indent.length + depth)
+  for (const {index, indent, depth, rest} of headings) {
+    lines[index] = indent + '#'.repeat(depth + offset) + rest
   }
   return lines.join('\n')
 }
 
-/** Give each mini file one root heading before placing it at its parent’s render depth. */
 export const formatMiniMarkdown = (input: string, stem: string) => {
   const markdown = input.replace(/^\u{FEFF}/u, '').replaceAll(/\r\n?/gu, '\n').trimEnd()
   if (!markdown) {

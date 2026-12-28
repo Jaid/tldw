@@ -496,8 +496,8 @@ test('Development exposes nested data instead of embedding Markdown headings', a
   await loadSections([section])
   const contents = section.collectContents()
   expect(Object.keys(contents.sections ?? {})).toEqual(['setting up', 'linting', 'type checking', 'testing', 'testing in development environment'])
-  expect(contents.sections?.['setting up'].content?.[0]).toContain('cd repository/packages/package')
-  expect(contents.sections?.linting.content?.[0]).toBe('```sh\nbun run lint\n```')
+  expect(contents.sections?.['setting up']?.content?.[0]).toContain('cd repository/packages/package')
+  expect(contents.sections?.linting?.content?.[0]).toBe('```sh\nbun run lint\n```')
   expect(section.render()).toContain('### testing\n\n```sh\nbun run test\n```')
 })
 test('Options renders empty and falsy defaults plus structured values', async () => {
