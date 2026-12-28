@@ -31,7 +31,11 @@ export const logWriteReadmeResult = (result: WriteReadmeResult, cwd = process.cw
     overwritten: 'Overwrote',
     unchanged: 'Left unchanged',
   }
-  log(`${verbs[result.status]} ${path.relative(cwd, result.outputFile)} with ${filesize(result.bytes)}`)
+  const size = filesize(result.bytes, {
+    standard: 'si',
+    spacer: ' ',
+  }).toLowerCase()
+  log(`${verbs[result.status]} ${path.relative(cwd, result.outputFile)} with ${size}`)
 }
 
 export {configSchema} from './config.schema.ts'
