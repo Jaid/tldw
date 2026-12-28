@@ -12,7 +12,7 @@ import {HeaderSection} from './base/HeaderSection.ts'
 interface InstallationCommand {
   bonusText?: string | undefined
   command: string
-  header: string
+  header: PackageManager | 'githubPackages'
 }
 const installationCommandFactories = {
   bun: {

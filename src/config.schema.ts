@@ -44,8 +44,8 @@ export const shieldsListSchema = zod.array(zod.union([configuredShieldSchema, zo
   if (!lines.length) {
     return []
   }
-  if (!lines.some(Array.isArray)) {
-    return [lines as Array<zod.output<typeof configuredShieldSchema>>]
+  if (lines.every((line): line is zod.output<typeof configuredShieldSchema> => !Array.isArray(line))) {
+    return [lines]
   }
   return lines.map(line => {
     return Array.isArray(line) ? line : [line]
