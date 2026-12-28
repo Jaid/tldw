@@ -129,19 +129,18 @@ const renderDefaultValue = (option: TypedOption) => {
 }
 const renderOptionDeclaration = (option: TypedOption) => {
   const type = option.type ? `: ${option.type}` : ''
-  const defaultValue = formatDefaultValue(option)
-  const declaration = Object.hasOwn(option, 'defaultRaw') && defaultValue !== undefined ? `${fencen.inline(`${formatPropertyId(option.id)}${type}`)} = ${defaultValue}` : fencen.inline(`${formatPropertyId(option.id)}${type}${defaultValue === undefined ? '' : ` = ${defaultValue}`}`)
-  return option.required ? `* ${declaration}` : declaration
+  const declaration = formatPropertyId(option.id) + type
+  const value = formatDefaultValue(option)
+  const assignment = value === undefined ? '' : ` = ${value}`
+  const code = option.defaultRaw === undefined ? fencen.inline(declaration + assignment) : fencen.inline(declaration) + assignment
+  return option.required ? String.raw`\* ${code}` : code
 }
 const optionsList = (entries: OptionsEntries): MarkdownMapContents => {
-  const options = normalizeOptionsEntries(entries).map(option => ({
-    ...option,
-    info: option.info?.replaceAll(/\r\n?/gu, '\n'),
-  }))
+  const options = normalizeOptionsEntries(entries)
   if (!options.length) {
     return {content: []}
   }
-  if (!options.some(option => option.info?.includes('\n'))) {
+  if (!options.some(option => option.info && /[\n\r]/u.test(option.info))) {
     return {
       content: [flattenString.lines(options.map(option => {
         const declaration = renderOptionDeclaration(option)
@@ -164,48 +163,30 @@ const optionsList = (entries: OptionsEntries): MarkdownMapContents => {
     })),
   }
 }
+const tableCell = (value: string) => value.replaceAll('|', String.raw`\|`).replaceAll(/\r\n?|\n/gu, '<br>')
 const optionsTable = (entries: OptionsEntries): MarkdownMapContents => {
   const options = normalizeOptionsEntries(entries)
-  if (!options.length) {
-    return {content: []}
-  }
-  const hasType = options.some(option => option.type !== undefined)
-  const hasDefault = options.some(option => option.default !== undefined || option.defaultRaw !== undefined)
-  const hasInfo = options.some(option => option.info !== undefined)
-  const hasRequired = options.some(option => option.required === true)
-  if (!hasType && !hasDefault && !hasInfo && !hasRequired) {
-    return {
-      content: [flattenString.lines(options.map(option => `- ${fencen.inline(formatPropertyId(option.id))}`))],
-    }
-  }
-  const columns = [
-    {
-      header: 'option',
-      value: (option: TypedOption) => fencen.inline(formatPropertyId(option.id)),
-    },
-    ...hasRequired ? [{
-      header: '',
-      value: (option: TypedOption) => {
-        return option.required ? '*' : ''
-      },
-    }] : [],
-    ...hasType ? [{
-      header: 'type',
-      value: (option: TypedOption) => {
-        return option.type === undefined ? '' : fencen.inline(option.type)
-      },
-    }] : [],
-    ...hasDefault ? [{
-      header: 'default',
-      value: (option: TypedOption) => renderDefaultValue(option) ?? '',
-    }] : [],
-    ...hasInfo ? [{
-      header: 'info',
-      value: (option: TypedOption) => option.info?.replaceAll(/\r\n?/gu, '\n').replaceAll('\n', '<br>') ?? '',
-    }] : [],
+  const columns: Array<[header: string, render: (option: TypedOption) => string]> = [
+    ['option', option => fencen.inline(formatPropertyId(option.id))],
   ]
+  if (options.some(option => option.required)) {
+    columns.push(['', option => (option.required ? '*' : '')])
+  }
+  if (options.some(option => option.type !== undefined)) {
+    columns.push(['type', option => (option.type === undefined ? '' : fencen.inline(option.type))])
+  }
+  if (options.some(option => option.default !== undefined || option.defaultRaw !== undefined)) {
+    columns.push(['default', option => renderDefaultValue(option) ?? ''])
+  }
+  if (options.some(option => option.info !== undefined)) {
+    columns.push(['info', option => option.info ?? ''])
+  }
+  if (columns.length === 1) {
+    return optionsList(options)
+  }
+  const headers = columns.map(([header]) => header).join(' | ')
   const rows = options.map(option => {
-    const cells = columns.map(column => column.value(option).replaceAll('|', String.raw`\|`))
+    const cells = columns.map(([, render]) => tableCell(render(option)))
     while (cells.at(-1) === '') {
       cells.pop()
     }
@@ -213,7 +194,8 @@ const optionsTable = (entries: OptionsEntries): MarkdownMapContents => {
   })
   return {
     content: [flattenString.lines(
-      columns.map(column => column.header).join(' | '),
+      // A trailing pipe alone closes the first cell instead of starting an empty header.
+      columns.at(-1)?.[0] === '' ? `${headers} |` : headers,
       columns.map(() => '---').join(' | '),
       rows,
     )],
@@ -232,4 +214,5 @@ export default {
   note,
   optionsList,
   optionsTable,
+  tableCell,
 }

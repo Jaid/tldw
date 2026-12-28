@@ -4,9 +4,8 @@ import flattenString from 'flatten-string'
 import * as path from 'forward-slash-path'
 
 import {readOptionalYaml, sortRecord} from '../lib/helpers.ts'
+import markdownElements from '../lib/markdownElements.ts'
 import {HeaderSection} from './base/HeaderSection.ts'
-
-const escapeCell = (value: string) => value.replaceAll('|', String.raw`\|`).replaceAll(/\r?\n/gu, '<br>')
 
 export class EnvironmentVariablesSection extends HeaderSection {
   readonly id = 'environmentVariables'
@@ -21,7 +20,7 @@ export class EnvironmentVariablesSection extends HeaderSection {
     }))
     const table = entries.length ? flattenString.paragraphs(
       `The following environment variables are read by ${this.context.title}:`,
-      flattenString.lines('name|description', '---|---', entries.map(([name, info]) => `${escapeCell(name)}|${escapeCell(info)}`)),
+      flattenString.lines('name|description', '---|---', entries.map(([name, info]) => `${markdownElements.tableCell(name)}|${markdownElements.tableCell(info)}`)),
     ) : ''
     return {
       ...contents,

@@ -215,12 +215,12 @@ test('optionsTable renders ID-only entries as a compact bullet list', () => {
     content: ['- `optionA`\n- `optionB`\n- `optionC`'],
   })
 })
-test('optionsTable adds a default column when defaults are present', () => {
+test('optionsTable escapes separators and keeps multiline values in a single row', () => {
   expect(markdownElements.optionsTable([
     {
       id: 'optionA',
       type: 'string',
-      default: "'defaultValue'",
+      defaultRaw: 'line 1\r\nline 2',
       info: 'Description for optionA',
     },
     {
@@ -236,42 +236,22 @@ test('optionsTable adds a default column when defaults are present', () => {
     content: [[
       'option | type | default | info',
       '--- | --- | --- | ---',
-      "`optionA` | `string` | `'defaultValue'` | Description for optionA",
+      '`optionA` | `string` | line 1<br>line 2 | Description for optionA',
       '`optionB` |  |  | Description for optionB',
       '`optionC` | `number \\| boolean` | `true`',
     ].join('\n')],
   })
 })
-test('optionsList renders required entries with a star', () => {
-  expect(markdownElements.optionsList([
+test('optionsTable keeps the unlabeled required column even when it comes last', () => {
+  const {content} = markdownElements.optionsTable([
     {
       id: 'requiredOption',
       required: true,
     },
     {id: 'optionalOption'},
-  ])).toEqual({
-    content: ['- * `requiredOption`\n- `optionalOption`'],
-  })
-})
-test('optionsTable renders required entries in an unlabeled star column', () => {
-  expect(markdownElements.optionsTable([
-    {
-      id: 'requiredOption',
-      required: true,
-      type: 'string',
-    },
-    {id: 'optionalOption'},
-    {
-      id: 'typedOption',
-      type: 'number',
-    },
-  ])).toEqual({
-    content: [[
-      'option |  | type',
-      '--- | --- | ---',
-      '`requiredOption` | * | `string`',
-      '`optionalOption`',
-      '`typedOption` |  | `number`',
-    ].join('\n')],
-  })
+  ])
+  const html = Bun.markdown.html(content?.join('\n') ?? '')
+  expect(html).toContain('<th>option</th><th></th>')
+  expect(html).toContain('<td><code>requiredOption</code></td><td>*</td>')
+  expect(html).toContain('<td><code>optionalOption</code></td><td></td>')
 })

@@ -901,7 +901,7 @@ test('PropsSection renders named objects as nested sections with shared ordering
   expect(output.indexOf('- `value: string`')).toBeLessThan(output.indexOf('- `onChange: () => void`'))
   expect(output.indexOf('- `disabled: boolean = false`')).toBeLessThan(output.indexOf('- `children: ReactNode`'))
 })
-test('OptionsSection supports list style through the shared options renderer', async () => {
+test('required options render a visible star instead of a nested list', async () => {
   await using project = await makeProject({
     options: {style: 'list'},
   })
@@ -915,7 +915,8 @@ test('OptionsSection supports list style through the shared options renderer', a
   }))
   const section = new OptionsSection(await project.getContext())
   await loadSections([section])
-  expect(section.render()).toContain('- * `token: string = secret` – Authentication token.')
+  const html = Bun.markdown.html(section.render() ?? '')
+  expect(html).toContain('<li>* <code>token: string = secret</code> – Authentication token.</li>')
 })
 test('PropsSection supports table style through the shared options renderer', async () => {
   await using project = await makeProject({
