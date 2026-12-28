@@ -5,7 +5,6 @@ import * as path from 'forward-slash-path'
 import {convertPathToPattern, globby} from 'globby'
 
 import {staysInside, supportedCodeExtensions} from '../lib/helpers.ts'
-import markdownElements from '../lib/markdownElements.ts'
 import {HeaderSection, miniMarkdownPattern} from './base/HeaderSection.ts'
 import {Section} from './base/Section.ts'
 import {FileSection} from './FileSection.ts'
@@ -39,12 +38,14 @@ export class GenerationCommentSection extends Section {
   readonly #sourcePatterns = new Set<string>(sourcePatterns)
 
   override collectContents(): SectionContents {
-    const sourceDirectories = flattenString.with(' and ', this.#sourceDirectories)
+    const sourceDirectories = this.#sourceDirectories.join(' and ')
     const sourceSuffix = sourceDirectories ? ` from ${sourceDirectories}` : ''
     return {
-      content: this.context.config.generationComment !== false ? [markdownElements.comment(
+      content: this.context.config.generationComment !== false ? [flattenString.lines(
+        '<!--',
         `readme generated with tldw v${this.context.tldwVersion}${sourceSuffix}`,
         'github.com/Jaid/tldw',
+        '-->',
       )] : [],
     }
   }
@@ -75,15 +76,16 @@ export class GenerationCommentSection extends Section {
   }
 
   private async findSourceDirectories() {
-    const directories: Array<string> = []
-    for (const directory of this.getContentDirectories()) {
+    const directories = new Set<string>
+    const roots = this.getContentDirectories()
+    for (const directory of roots) {
       const files = await globby([...this.#sourcePatterns], {
         caseSensitiveMatch: true,
         cwd: directory,
         onlyFiles: true,
       })
       if (files.length) {
-        directories.push(formatSourceDirectory(this.context.projectDirectory, directory))
+        directories.add(formatSourceDirectory(this.context.projectDirectory, directory))
       }
     }
     for (const file of Object.values(this.context.config.sections)) {
@@ -91,12 +93,9 @@ export class GenerationCommentSection extends Section {
       if (!await Bun.file(absoluteFile).exists()) {
         continue
       }
-      const contentDirectory = this.getContentDirectories().findLast(directory => staysInside(path.relative(directory, absoluteFile)))
-      const directory = formatSourceDirectory(this.context.projectDirectory, contentDirectory ?? path.dirname(absoluteFile))
-      if (!directories.includes(directory)) {
-        directories.push(directory)
-      }
+      const contentDirectory = roots.findLast(directory => staysInside(path.relative(directory, absoluteFile)))
+      directories.add(formatSourceDirectory(this.context.projectDirectory, contentDirectory ?? path.dirname(absoluteFile)))
     }
-    return directories
+    return [...directories]
   }
 }

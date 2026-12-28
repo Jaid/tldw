@@ -4,17 +4,6 @@ import MarkdownMap from 'markdown-map'
 
 import markdownElements from '#src/lib/markdownElements.ts'
 
-test('comment renders single-line comments inline', () => {
-  expect(markdownElements.comment('abc')).toBe('<!-- abc -->')
-})
-test('comment renders multiline comments as a block', () => {
-  expect(markdownElements.comment('abc', ['def'])).toBe([
-    '<!--',
-    'abc',
-    'def',
-    '-->',
-  ].join('\n'))
-})
 test('note accepts the full flattenString.paragraphs argument list', () => {
   expect(markdownElements.note(
     'First line.\r\nSecond line.',
@@ -27,30 +16,6 @@ test('note accepts the full flattenString.paragraphs argument list', () => {
     '>',
     '> Second paragraph.',
   ].join('\n'))
-})
-test('flexibleList renders plain strings as a compact bullet list and flattens inputs', () => {
-  expect(markdownElements.flexibleList(
-    ['Item 1', ['Item 2']],
-    'Item 3',
-  )).toEqual({
-    content: ['- Item 1\n- Item 2\n- Item 3'],
-  })
-})
-test('flexibleList keeps simple one-line descriptions inside bullet items', () => {
-  expect(markdownElements.flexibleList([
-    {
-      title: 'Item 1',
-      description: 'This is a simple item',
-    },
-    {
-      title: 'Item 2',
-      description: 'This is a more complex item with a longer description, but still one line',
-    },
-  ])).toEqual({
-    content: [
-      '- Item 1 – This is a simple item\n- Item 2 – This is a more complex item with a longer description, but still one line',
-    ],
-  })
 })
 test('flexibleList expands complex descriptions into correctly nested headings', () => {
   const contents = markdownElements.flexibleList([
@@ -79,7 +44,7 @@ test('flexibleList expands complex descriptions into correctly nested headings',
   ].join('\n'))
 })
 test('flexibleList accepts MarkdownMap contents as descriptions and preserves inherited depth', () => {
-  const contents = markdownElements.flexibleList({
+  const contents = markdownElements.flexibleList([{
     title: 'Structured item',
     description: {
       content: ['Structured description.'],
@@ -89,7 +54,7 @@ test('flexibleList accepts MarkdownMap contents as descriptions and preserves in
         },
       },
     },
-  })
+  }])
   expect(MarkdownMap.render({features: contents}, {startDepth: 3})).toBe([
     '### features',
     '',

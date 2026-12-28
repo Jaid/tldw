@@ -7,14 +7,13 @@ import flattenString from 'flatten-string'
 import {formatDefaultValue} from './defaultValue.ts'
 import {formatPropertyId} from './propertyId.ts'
 
-export interface FlexibleListItemDefinition {
+export type FlexibleListItem = FlexibleListItemDefinition | string
+
+export type OptionsEntries = Readonly<Record<string, Omit<TypedOption, 'id'>>> | ReadonlyArray<TypedOption>
+interface FlexibleListItemDefinition {
   description?: unknown
   title: string
 }
-
-export type FlexibleListItem = FlexibleListItemDefinition | string
-export type FlexibleListInput = Array<FlexibleListInput> | FlexibleListItem
-export type OptionsEntries = Readonly<Record<string, Omit<TypedOption, 'id'>>> | ReadonlyArray<TypedOption>
 type MarkdownMapContents = NonNullable<ReturnType<MarkdownMap['get']>>
 interface NormalizedFlexibleListItem {
   description: string
@@ -32,13 +31,6 @@ const blockquote = (content: string) => {
       return `> ${line}`
     }))
 }
-const comment = (...content: Parameters<typeof flattenString.lines>) => {
-  const flattened = flattenString.lines(...content)
-  if (!flattened.includes('\n')) {
-    return `<!-- ${flattened} -->`
-  }
-  return `<!--\n${flattened}\n-->`
-}
 const image = (alt: string, source: string) => {
   return `![${alt}](${source})`
 }
@@ -50,22 +42,6 @@ const note = (...content: Parameters<typeof flattenString.paragraphs>) => {
 }
 const isMarkdownMapContents = (value: unknown): value is MarkdownMapContents => {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && ('content' in value || 'priority' in value || 'sections' in value)
-}
-const flattenListInputs = (inputs: ReadonlyArray<FlexibleListInput>): Array<FlexibleListItem> => {
-  const items: Array<FlexibleListItem> = []
-  const visit = (input: FlexibleListInput) => {
-    if (Array.isArray(input)) {
-      for (const nestedInput of input) {
-        visit(nestedInput)
-      }
-      return
-    }
-    items.push(input)
-  }
-  for (const input of inputs) {
-    visit(input)
-  }
-  return items
 }
 const normalizeFlexibleListItems = (items: ReadonlyArray<FlexibleListItem>): Array<NormalizedFlexibleListItem> => {
   return items.map(item => {
@@ -201,13 +177,12 @@ const optionsTable = (entries: OptionsEntries): MarkdownMapContents => {
     )],
   }
 }
-const flexibleList = (...inputs: Array<FlexibleListInput>): MarkdownMapContents => {
-  const items = normalizeFlexibleListItems(flattenListInputs(inputs))
+const flexibleList = (input: ReadonlyArray<FlexibleListItem>): MarkdownMapContents => {
+  const items = normalizeFlexibleListItems(input)
   return items.some(item => item.markdownMapContents || item.description.includes('\n')) ? renderSections(items) : renderBulletList(items)
 }
 
 export default {
-  comment,
   flexibleList,
   image,
   link,
